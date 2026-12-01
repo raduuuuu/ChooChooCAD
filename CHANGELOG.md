@@ -5,6 +5,11 @@ What changed in each version of ChooChooCAD, newest first. Every merge to
 its own version; the app shows the one it is running. Which part of the
 number goes up is in [AGENTS.md](AGENTS.md).
 
+## 1.9.1 (2026-12-01)
+
+Newer versions of six tools the app is built and tested with. Nothing in
+the planner looks or works differently.
+
 ## 1.9.0 (2026-12-01)
 
 Two new pieces, both printable designs with several tracks, and each links
