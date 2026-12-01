@@ -161,6 +161,8 @@ export interface ThirdLevel {
   readonly pieceId: string;
   /** Where to mark it, float mm: the end that climbs too high. */
   readonly at: readonly [number, number];
+  /** True when the piece is no ramp but a station with raised ends of its own (more than two ends). */
+  readonly station?: true;
 }
 
 export interface LevelFaults {
@@ -207,7 +209,7 @@ export function findLevelFaults(
       if (levelOf(own[i]!.at) === 0) continue;
       const f = portFrame(placement, ports, piece, i);
       if (levelOf(f) >= LEVEL_COUNT) {
-        thirdLevels.push({ pieceId: piece.pieceId, at: toXY(f.pos) });
+        thirdLevels.push({ pieceId: piece.pieceId, at: toXY(f.pos), ...(own.length > 2 ? { station: true as const } : {}) });
         break;
       }
     }

@@ -76,6 +76,10 @@ describe('every reader of "all wood" reads the bodies', () => {
     expect(st.filter((r) => !r)).toHaveLength(11);
     expect(st.filter((r) => r)).toHaveLength(23);
     expect(previewOf(resolve('TU')).bodies.map((b) => b.roof)).toEqual([false, false, true]);
+    // A terminus's card shows a buffer beam on every track. Fails when `previewOf` takes only the first stop: `expected 1 to be 4`. Run.
+    expect(previewOf(resolve('ZH')).beams?.length).toBe(4);
+    expect(previewOf(resolve('S')).beams?.length).toBe(1);
+    expect(previewOf(resolve('A')).beams).toBeUndefined();
     expect(previewOf(resolve('RS')).bodies.map((b) => b.roof)).toEqual([false, false, false, false]);
     expect(previewOf(resolve('TO')).bodies.map((b) => b.roof)).toEqual([false, false]);
     const pier = previewOf(resolve('PR'));

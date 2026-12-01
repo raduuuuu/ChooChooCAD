@@ -130,4 +130,47 @@ describe('after a press, the result is said', () => {
     expect(press(picked('C', 'N').state, 'flipGhost')).toBe('Turned over. It comes down.');
     expect(press(picked(null, 'A').state, 'rotateGhost')).toBe('Turned it a sixteenth.');
   });
+
+  /*
+   * A piece with no F in its data (a printed station) keeps its turn on a
+   * free preview: the key still arrives, and flipped it was placed as its
+   * mirror image after being told "It looks the same turned over." A curve
+   * on the same floor still flips.
+   * MUTATION PROOF, run: editorReducer.ts flipping any free preview (the
+   * `!hasFlip(...)` line removed): `expected [ 'right', 'right', 'right' ]
+   * to deeply equal [ 'left', 'left', 'right' ]`.
+   */
+  it('F on a free preview of a station does not turn it over', () => {
+    const after = (partId: string) => {
+      const s = picked(null, partId).state;
+      return reduce(s, { kind: 'flipGhost' }, ports, { resolve }).ghost!.turn;
+    };
+    expect([after('EM'), after('ZH'), after('E')]).toEqual(['left', 'left', 'right']);
+  });
+
+  /*
+   * The key is answered all the same (design review 2026-12-01, D7): nothing
+   * changed, and silence does not say whether F was heard. A station says
+   * what is true of it; a plain straight and a buffer stop keep the
+   * sentences they always had.
+   * MUTATION PROOFS, run:
+   * - editorReducer.ts handing back the same state object for F on a piece
+   *   with no flip (`return { ...state }` as `return state`), which the
+   *   app and `describeAction` both read as "nothing happened": `expected
+   *   [ null, null, null, null ] to deeply equal [ …(4) ]`.
+   * - ghostKeys.ts saying the old sentence for a multi-road piece with no
+   *   flip (`'It looks the same turned over.'`): `expected [ …(4) ] to
+   *   deeply equal [ …(4) ]`, the first two of the four differing.
+   */
+  it('F on the preview of a piece with no F is answered with a true sentence', () => {
+    const said = (partId: string) => press(picked(null, partId).state, 'flipGhost');
+    expect([said('EM'), said('ZH'), said('A'), said('R')]).toEqual([
+      'This piece can\'t be turned over.',
+      'This piece can\'t be turned over.',
+      'A straight looks the same turned over.',
+      'A buffer stop looks the same turned over.',
+    ]);
+    // At an end of track already down, the same: a station there has no other turn to take.
+    expect(press(picked('A', 'EM').state, 'flipGhost')).toBe('This piece can\'t be turned over.');
+  });
 });

@@ -218,6 +218,35 @@ describe('walkRoute', () => {
     expect(poseAlong(onBent.lead[0]!, 50)).toEqual(poseAlong(plain.lead[0]!, 50));
     expect(poseAlong(onBent.lead[1]!, 50).y).toBeCloseTo(poseAlong(plain.lead[1]!, 50).y + 10, 9);
   });
+
+  /*
+   * The app always walks the BENT drawing (App.tsx `drawn`), and a
+   * terminus's dead-end roads are kept apart from `roads` (render.ts
+   * `stubs`): they must come through the bending too, or no train ever
+   * reaches a terminus's buffer on screen.
+   *
+   * Value: protects=a train on the bent drawing still runs in to a terminus's
+   * buffer, along the track where it was drawn; fails_when=`bendRender` drops
+   * the render's `stubs`; why_new=the bent-drawing pin above walks roads
+   * only, and every dead-end pin walks the unbent render; seam=none;
+   * no_claim=how far a real loop bends (the shift here is given by hand)
+   *
+   * MUTATION PROOF, run: bendPose.ts `bendRender` not carrying the stubs
+   * (the `...(render.stubs ? { stubs: render.stubs } : {})` spread removed):
+   * `expected [ 'buffer', 'no road' ] to deeply equal [ 'buffer', 'buffer'
+   * ]`.
+   */
+  it('runs in to a terminus\'s buffer on the bent drawing too', () => {
+    const terminus = run(['A', 'ZH']);
+    const station = terminus.pieces[1]!.pieceId;
+    const bent = bendRender(drawn(terminus), new Map([[station, [0, 10, 0] as [number, number, number]]]));
+    const plain = walk(terminus, end(terminus, 0, 0));
+    const onBent = walkRoute(terminus, ports, bent, end(terminus, 0, 0));
+    expect([plain.end, onBent.end]).toEqual(['buffer', 'buffer']);
+    expect(onBent.lead.map((l) => l.pieceId)).toEqual(terminus.pieces.map((p) => p.pieceId));
+    expect(onBent.stopAtMm).toBe(plain.stopAtMm);
+    expect(poseAlong(onBent.lead[1]!, 50).y).toBeCloseTo(poseAlong(plain.lead[1]!, 50).y + 10, 9);
+  });
 });
 
 describe('where the train does not fit', () => {

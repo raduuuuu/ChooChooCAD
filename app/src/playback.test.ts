@@ -5,10 +5,11 @@ import { placeAll } from '../../engine/src/graph/frames.js';
 import { portsOf, type Graph, type Piece } from '../../engine/src/graph/model.js';
 import type { Opening } from '../../engine/src/graph/openings.js';
 import { renderGraph } from '../../engine/src/graph/render.js';
-import { walkRoute, type Route } from '../../engine/src/graph/route.js';
+import { ENGINE_HALF_MM, roadKey, walkRoute, type Route } from '../../engine/src/graph/route.js';
+import { TRAIN_CARS } from './trainShape.js';
 import { solveGraph } from '../../engine/src/graph/solve.js';
 import { loose, run } from '../test/trainSentences.js';
-import { distanceAfter, leadLength, runWords, startOf, STEP_MS, TRAIN_SPEED_MM_S, trainAt } from './playback.js';
+import { distanceAfter, journeyWords, leadLength, runWords, startOf, STEP_MS, TRAIN_SPEED_MM_S, trainAt } from './playback.js';
 import { presetByLabel } from './presets.js';
 import { presetGraph } from './presetVerdict.js';
 import { planRun } from './trainRun.js';
@@ -177,6 +178,106 @@ describe('where a run starts', () => {
     expect(startOf(graph, ports, 'gone')).toEqual({ pieceId: a, port: 0 });
     expect(startOf({ pieces: [], welds: [] }, ports, null)).toBe(null);
     expect(startOf(run(['S']), ports, null)).toBe(null);
+    /*
+     * Not on a terminus station while another piece has a road: from its
+     * first end a train only reaches the buffer inside it. Fails when the
+     * dead-end check is removed from `startOf`: `expected { pieceId: 'p0',
+     * port: +0 } to deeply equal { pieceId: 'p1', port: +0 }`. Run.
+     */
+    const terminus: Graph = { pieces: [{ pieceId: 'p0', partId: 'ZH', turn: 'left' }, { pieceId: 'p1', partId: 'A', turn: 'left' }], welds: [{ a: { pieceId: 'p0', port: 0 }, b: { pieceId: 'p1', port: 1 } }] };
+    expect(startOf(terminus, ports, null)).toEqual({ pieceId: 'p1', port: 0 });
+    expect(startOf(terminus, ports, 'p0')).toEqual({ pieceId: 'p1', port: 0 });
+  });
+
+  /*
+   * MUTATION PROOFS, run:
+   * - `startOf` never starting on a poor piece when nothing is selected (its
+   *   last line as `return null`): `expected null to deeply equal {
+   *   pieceId: 'p0', port: +0 }`.
+   * - a station on two levels counted a good start (`|| twoLevels`
+   *   removed): `expected { pieceId: 'p0', port: +0 } to deeply equal {
+   *   pieceId: 'p1', port: +0 }`.
+   */
+  it('a terminus or a two-level station alone still gets a run; beside other track, the run starts there', () => {
+    const alone = (partId: string): Graph => ({ pieces: [{ pieceId: 'p0', partId, turn: 'left' }], welds: [] });
+    expect(startOf(alone('ZH'), ports, null)).toEqual({ pieceId: 'p0', port: 0 });
+    expect(plan(alone('ZH'))!.words[0]).toBe('A train runs to the buffer in piece 1.');
+    expect(startOf(alone('EM'), ports, null)).toEqual({ pieceId: 'p0', port: 0 });
+    expect(plan(alone('EM'))!.words[0]).toBe('The train stops at piece 1: it may not pass under the deck of the Embarcadero station.');
+    // The station laid first and selected, a straight on one of its raised ends: the run starts on the straight.
+    const withTrack: Graph = { pieces: [{ pieceId: 'p0', partId: 'EM', turn: 'left' }, { pieceId: 'p1', partId: 'A', turn: 'left' }], welds: [{ a: { pieceId: 'p0', port: 4 }, b: { pieceId: 'p1', port: 1 } }] };
+    expect(startOf(withTrack, ports, null)).toEqual({ pieceId: 'p1', port: 0 });
+    expect(startOf(withTrack, ports, 'p0')).toEqual({ pieceId: 'p1', port: 0 });
+
+    /*
+     * Selected, it is passed over only for a piece joined to it, never for a
+     * separate run that does not reach it. Fails when `startOf`, finding
+     * nothing joined to the selected piece, takes the first good piece laid
+     * anywhere (its `return at(selected)` preceded by a `graph.pieces.find`
+     * of a good piece): `expected { pieceId: 'far', port: +0 } to deeply
+     * equal { pieceId: 'zh', port: +0 }`. Run.
+     */
+    const apart: Graph = {
+      pieces: [{ pieceId: 'far', partId: 'D', turn: 'left' }, { pieceId: 'zh', partId: 'ZH', turn: 'left' }, { pieceId: 'near', partId: 'A', turn: 'left' }],
+      welds: [{ a: { pieceId: 'zh', port: 0 }, b: { pieceId: 'near', port: 1 } }],
+    };
+    expect(startOf(apart, ports, 'zh')).toEqual({ pieceId: 'near', port: 0 });
+    expect(startOf(apart, ports, null)).toEqual({ pieceId: 'far', port: 0 });
+    const lone: Graph = { pieces: apart.pieces.slice(0, 2), welds: [] };
+    expect(startOf(lone, ports, 'zh')).toEqual({ pieceId: 'zh', port: 0 });
+
+    /*
+     * And the train goes in by the joined piece's end AWAY from the station,
+     * so it runs into it: a two-peg straight joins a socket by its first
+     * end. Fails when `startOf` enters the joined piece by its first end
+     * whatever that is (`port: far` as `port: 0`): `expected { pieceId: 'b',
+     * port: +0 } to deeply equal { pieceId: 'b', port: 1 }`. Run.
+     */
+    const pegs: Graph = {
+      pieces: [{ pieceId: 'zh', partId: 'ZH', turn: 'left' }, { pieceId: 'b', partId: 'B2', turn: 'left' }],
+      welds: [{ a: { pieceId: 'zh', port: 0 }, b: { pieceId: 'b', port: 0 } }],
+    };
+    expect(startOf(pegs, ports, 'zh')).toEqual({ pieceId: 'b', port: 1 });
+    expect(plan(pegs, 'zh')!.words[0]).toBe('A train runs to the buffer in piece 1.');
+  });
+
+  /*
+   * A switch joined to the selected station has no "other end": the train
+   * goes in by the end whose road leads to the joined one. Joined by a
+   * branch, that is the heel; joined by the heel, a branch.
+   *
+   * Value: protects=a run from a selected terminus joined to a switch starts
+   * on the switch, at the end whose road leads into the station;
+   * fails_when=`startOf` reads only two-ended neighbours, or enters the
+   * switch by an end with no road to the joint; why_new=the pins above join
+   * the station to straights only, which take the `1 - near.port` branch;
+   * seam=none; no_claim=which road the dice pick once the train is running
+   *
+   * MUTATION PROOF, run: `startOf` passing over a joined piece with more
+   * than two ends (`far` as `ends.length === 2 ? 1 - near.port : -1`):
+   * `expected [ { pieceId: 'zh', port: +0 }, …(1) ] to deeply equal [ {
+   * pieceId: 'l', port: +0 }, …(1) ]`.
+   */
+  it('a selected terminus joined to a switch: the run starts at the switch end that leads to it', () => {
+    const joinedBy = (port: number): Graph => ({
+      pieces: [{ pieceId: 'zh', partId: 'ZH', turn: 'left' }, { pieceId: 'l', partId: 'L', turn: 'left' }],
+      welds: [{ a: { pieceId: 'zh', port: 0 }, b: { pieceId: 'l', port } }],
+    });
+    // The switch's ends: the heel (0), then its two branches.
+    expect([startOf(joinedBy(1), ports, 'zh'), startOf(joinedBy(0), ports, 'zh')]).toEqual([{ pieceId: 'l', port: 0 }, { pieceId: 'l', port: 1 }]);
+  });
+});
+
+describe('the engine the route reasons about is the one drawn', () => {
+  /*
+   * route.ts stops a train at a buffer by how far the engine's nose reaches
+   * (`ENGINE_HALF_MM`); trainShape.ts draws the engine. Two figures, held
+   * together here, since the drawing cannot import the route.
+   * Fails when either moves alone (ENGINE_HALF_MM at 30): `expected 64 to
+   * be 60`. Run.
+   */
+  it('the drawn engine is twice the half length the route uses', () => {
+    expect(TRAIN_CARS[0]!.lengthMm).toBe(2 * ENGINE_HALF_MM);
   });
 });
 
@@ -237,6 +338,72 @@ describe('what a run says', () => {
     expect(words(run(['A', 'D']))).not.toContain(chance);
     const fixed = runWords({ route: route(run(['A', 'L']), 0), openings: [], trainMm: 55, trainMeasured: true, numberOf: () => 1, nameOf: () => 'x', endsOf: () => 3 });
     expect(fixed).toContain('It keeps to the main road at switches.');
+  });
+
+  /*
+   * A terminus station's buffer is inside the station (route.ts
+   * `deadEndLeg`), so the run ends IN that piece, not after it.
+   * Fails when: playback.ts says "after" for every buffer: `expected 'A
+   * train runs to the buffer after piec…' to be 'A train runs to the
+   * buffer in piece 2.'`. Run.
+   */
+  it('says a run into a terminus ends at the buffer in that piece', () => {
+    expect(words(run(['A', 'ZH']))[0]).toBe('A train runs to the buffer in piece 2.');
+  });
+
+  /*
+   * BEFORE THE DICE, past a switch with a choice, the run lists every place
+   * it can stop (`journeyWords`), in its own words, not `runWords`'s: the
+   * buffer inside a terminus and the deck of a two-level station are said
+   * there too.
+   *
+   * Value: protects=past a switch, a stop at a terminus's buffer is said to
+   * be IN that piece and a stop under a station's own deck names the deck;
+   * fails_when=`journeyWords` says "after" for every buffer, or words a deck
+   * as plain raised track; why_new=every station pin above goes through
+   * `runWords` (no switch on the way); seam=none; no_claim=which of the
+   * roads one run takes (the dice)
+   *
+   * MUTATION PROOFS, run:
+   * - `journeyWords` saying "after" for every buffer (`s.inside ?` dropped):
+   *   `expected 'It stops where the track ends at piec…' to be 'It stops
+   *   where the track ends at piec…'`, the first sentence ending "there is a
+   *   buffer after piece 3."
+   * - `journeyWords` with no words for a deck (its `o.kind === 'deck'` line
+   *   removed): the same message, the second sentence ending "it may not
+   *   pass under raised track at piece 3."
+   */
+  it('past a switch, says the buffer is in the terminus, and names a station\'s deck', () => {
+    expect(words(run(['A', 'L', 'ZH']))[1]).toBe('It stops where the track ends at piece 2; there is a buffer in piece 3.');
+    expect(words(run(['A', 'L', 'EM']))[1]).toBe(
+      'It stops where the track ends at piece 2; it may not pass under the deck of the Embarcadero station at piece 3.',
+    );
+  });
+
+  /*
+   * An opening over ONE road of a piece (a two-level station's deck over a
+   * floor road) is on the train's way only when it takes that road.
+   * Fails when: playback.ts `runWords` asks only whether the train is on the
+   * piece (`passesOpening(o, on, roads)` as `on.has(o.under)`): `expected [
+   * true, true ] to deeply equal [ true, false ]`; the same in
+   * `journeyWords` (`ends.pieces.has(o.under)`): the same message. Both run.
+   */
+  it('says an opening is an estimate only when the train takes the road it is over', () => {
+    const leg = route(run(['A']), 0).lead[0]!;
+    const deck = (road: readonly [number, number]) =>
+      ({ kind: 'deck', over: leg.pieceId, under: leg.pieceId, at: null, openingMm: 61, estimated: true, marginMm: 5, fits: true, road }) as const;
+    const line = 'An opening on its way is an estimate.';
+    const fixed = (road: readonly [number, number]) =>
+      runWords({ route: { lead: [leg], loop: [], end: 'open end' }, openings: [deck(road)], trainMm: 44, trainMeasured: true, numberOf: () => 1, nameOf: () => 'x', endsOf: () => 2 }).includes(line);
+    expect([fixed([leg.from, leg.to]), fixed([4, 5])]).toEqual([true, false]);
+    // Before the dice, at a switch: the same question of every road it can take.
+    const any = (road: readonly [number, number]) =>
+      journeyWords({
+        route: { lead: [leg], loop: [], end: 'open end' },
+        ends: { choices: true, stops: [{ end: 'open end', pieceId: leg.pieceId }], runsOn: false, pieces: new Set([leg.pieceId]), roads: new Set([roadKey(leg.pieceId, leg.from, leg.to)]) },
+        openings: [deck(road)], trainMm: 44, trainMeasured: true, numberOf: () => 1, nameOf: () => 'x', endsOf: () => 2,
+      }).includes(line);
+    expect([any([leg.from, leg.to]), any([4, 5])]).toEqual([true, false]);
   });
 
   it('says the other ways a run ends, and when the train is an estimate', () => {

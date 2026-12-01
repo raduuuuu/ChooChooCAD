@@ -94,7 +94,8 @@ export function afterKey(kind: 'rotateGhost' | 'flipGhost', part: Part, ghost: P
     return `Now joins the track by its ${endName(part, ghost.port, ghost.turn)}.${ramp}`;
   }
   if (part.kind === 'curve') return 'Now bends the other way.';
-  if (part.kind === 'multi-road') return part.flip?.after ?? 'It looks the same turned over.';
+  // No `flip` in its data: F does nothing to it. Not "looks the same": a printed station does not (design review 2026-12-01, D7).
+  if (part.kind === 'multi-road') return part.flip?.after ?? 'This piece can\'t be turned over.';
   if (part.kind === 'buffer') return 'A buffer stop looks the same turned over.';
   if (part.kind === 'straight' && part.flip) return part.flip.after;
   // F still reaches a plain straight from the keyboard; it reads the same either way up.

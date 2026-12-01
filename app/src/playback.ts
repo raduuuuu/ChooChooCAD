@@ -31,9 +31,9 @@
 
 import type { FPose, Segment } from '../../engine/src/geom/fk.js';
 import type { PortsOf } from '../../engine/src/graph/frames.js';
-import type { Graph, PortRef } from '../../engine/src/graph/model.js';
+import { levelOf, type Graph, type PortRef } from '../../engine/src/graph/model.js';
 import type { Opening } from '../../engine/src/graph/openings.js';
-import { levelAlong, poseAlong, spotAlong, type Journey, type JourneyEnds, type JourneyStop, type Leg, type Route } from '../../engine/src/graph/route.js';
+import { levelAlong, passesOpening, poseAlong, roadKey, spotAlong, type Journey, type JourneyEnds, type JourneyStop, type Leg, type Route } from '../../engine/src/graph/route.js';
 import { TRAIN_CARS, TRAIN_HEAD_MM } from './trainShape.js';
 
 /** One step of the run's clock, in milliseconds: a sixtieth of a second. */
@@ -103,18 +103,60 @@ export function trainAt(route: Route, mm: number): TrainAt | null {
 }
 
 /**
- * Where a run starts: the selected piece when it has a road, or else the
- * first piece laid that has one. The train goes in by the piece's first end.
+ * Where a run starts. The train goes in by a piece's first end.
+ *
+ *   the selected piece, if a run from it goes somewhere ─────────▶ its first end
+ *   else, a piece being selected: a piece joined to it with a
+ *   road into it ───────────────────────────────────────────────▶ that road's far end
+ *   or failing that the selected piece itself ──────────────────▶ its first end
+ *   else the first piece laid from which one does, or with a road ▶ its first end
+ *
+ * TWO KINDS OF PIECE ARE A POOR PLACE TO START, though a train can: a
+ * terminus, whose first end leads only to a buffer inside it, and a station
+ * on two levels, whose first end is a floor track under its own deck, where
+ * the train may be stopped before it has moved. Either is passed over for a
+ * better piece, and used when there is none: a terminus alone still gets
+ * its run to the buffer, and its sentence.
+ *
+ * A SELECTED ONE is passed over only for a piece joined to it, and the train
+ * goes in by that piece's end AWAY from the station, so it runs into the
+ * piece chosen. Never by its first end whatever that is (a straight joined
+ * by its first end would run off the other way), and never on a separate
+ * loop that does not reach the station.
+ *
  * Null when no piece has a road (an empty layout, or only buffers and piers).
  */
 export function startOf(graph: Graph, ports: PortsOf, selected: string | null): PortRef | null {
-  const hasRoad = (pieceId: string) => {
+  const endsOf = (pieceId: string) => {
     const piece = graph.pieces.find((p) => p.pieceId === pieceId);
-    return piece !== undefined && ports(piece).length >= 2;
+    return piece === undefined ? [] : ports(piece);
   };
-  if (selected !== null && hasRoad(selected)) return { pieceId: selected, port: 0 };
-  const first = graph.pieces.find((p) => hasRoad(p.pieceId));
-  return first ? { pieceId: first.pieceId, port: 0 } : null;
+  const kindOf = (pieceId: string): 'none' | 'poor' | 'good' => {
+    const ends = endsOf(pieceId);
+    if (ends.length < 2) return 'none';
+    const twoLevels = ends.length > 2 && ends.some((e) => levelOf(e.at) > 0) && ends.some((e) => levelOf(e.at) === 0);
+    return ends[0]!.deadEnd || twoLevels ? 'poor' : 'good';
+  };
+  const at = (pieceId: string): PortRef => ({ pieceId, port: 0 });
+  if (selected !== null) {
+    const kind = kindOf(selected);
+    if (kind === 'good') return at(selected);
+    if (kind === 'poor') {
+      for (const w of graph.welds) {
+        const near: PortRef | null = w.a.pieceId === selected ? w.b : w.b.pieceId === selected ? w.a : null;
+        if (near === null || near.pieceId === selected || kindOf(near.pieceId) !== 'good') continue;
+        // The end a road to the joined end starts at: the other end of a two-ended piece, or the one a switch says leads there.
+        const ends = endsOf(near.pieceId);
+        const far = ends.length === 2 ? 1 - near.port : ends.findIndex((e, k) => k !== near.port && e.along?.includes(near.port));
+        if (far >= 0) return { pieceId: near.pieceId, port: far };
+      }
+      return at(selected);
+    }
+  }
+  const good = graph.pieces.find((p) => kindOf(p.pieceId) === 'good');
+  if (good) return at(good.pieceId);
+  const poor = graph.pieces.find((p) => kindOf(p.pieceId) === 'poor');
+  return poor ? at(poor.pieceId) : null;
 }
 
 export interface RunWordsInput {
@@ -151,7 +193,8 @@ export function runWords(input: RunWordsInput): readonly string[] {
       out.push(`A train runs to the end of the track at ${where}.`);
       break;
     case 'buffer':
-      out.push(`A train runs to the buffer after ${where}.`);
+      // A dead-end road's buffer is inside the last piece (route.ts `deadEndLeg`); a buffer stop comes after it.
+      out.push(last && last.from === last.to ? `A train runs to the buffer in ${where}.` : `A train runs to the buffer after ${where}.`);
       break;
     case 'step':
       out.push(`A train stops after ${where}: the next joint is a step between levels.`);
@@ -167,7 +210,9 @@ export function runWords(input: RunWordsInput): readonly string[] {
           ? `it may not fit through the ${nameOf(o.over)}`
           : o.kind === 'bridge'
             ? `it may not pass under the ${nameOf(o.over)}`
-            : 'it may not pass under raised track';
+            : o.kind === 'deck'
+              ? `it may not pass under the deck of the ${nameOf(o.over)}`
+              : 'it may not pass under raised track';
       out.push(`The train stops at ${where}: ${why}.`);
       break;
     }
@@ -176,8 +221,10 @@ export function runWords(input: RunWordsInput): readonly string[] {
   out.push(
     `This is the ${input.trainMm}mm train the app measures with${input.trainMeasured ? '' : ', whose height is an estimate'}; another train may differ.`,
   );
+  // On its way: an opening over one road of a piece (a station's deck) only when the train takes that road.
   const on = new Set(legs.map((l) => l.pieceId));
-  if (input.openings.some((o) => o.estimated && on.has(o.under))) out.push('An opening on its way is an estimate.');
+  const roads = new Set(legs.map((l) => roadKey(l.pieceId, l.from, l.to)));
+  if (input.openings.some((o) => o.estimated && passesOpening(o, on, roads))) out.push('An opening on its way is an estimate.');
   if (legs.some((l) => input.endsOf(l.pieceId) > 2)) out.push(MAIN_ROAD_LINE);
   return out;
 }
@@ -266,7 +313,7 @@ export function journeyWords(input: JourneyWordsInput): readonly string[] {
       case 'open end':
         return `the track ends at ${piece}`;
       case 'buffer':
-        return `there is a buffer after ${piece}`;
+        return s.inside ? `there is a buffer in ${piece}` : `there is a buffer after ${piece}`;
       case 'step':
         return `the joint after ${piece} is a step between levels`;
       case 'no road':
@@ -274,7 +321,11 @@ export function journeyWords(input: JourneyWordsInput): readonly string[] {
       case 'blocked': {
         const o = s.blockedBy!;
         // The verdict line's own phrases for the same opening (VerdictLine.tsx `TrainFit`).
-        const why = o.kind === 'tunnel' ? `fit through the ${nameOf(o.over)}` : o.kind === 'bridge' ? `pass under the ${nameOf(o.over)}` : 'pass under raised track';
+        const why =
+          o.kind === 'tunnel' ? `fit through the ${nameOf(o.over)}`
+          : o.kind === 'bridge' ? `pass under the ${nameOf(o.over)}`
+          : o.kind === 'deck' ? `pass under the deck of the ${nameOf(o.over)}`
+          : 'pass under raised track';
         return `it may not ${why} at ${piece}`;
       }
     }
@@ -290,6 +341,6 @@ export function journeyWords(input: JourneyWordsInput): readonly string[] {
   }
   out.push('At a switch it takes any road, each with the same chance, so no two runs need be alike.');
   out.push(`This is the ${input.trainMm}mm train the app measures with${input.trainMeasured ? '' : ', whose height is an estimate'}; another train may differ.`);
-  if (input.openings.some((o) => o.estimated && ends.pieces.has(o.under))) out.push('An opening on its way is an estimate.');
+  if (input.openings.some((o) => o.estimated && passesOpening(o, ends.pieces, ends.roads))) out.push('An opening on its way is an estimate.');
   return out;
 }

@@ -19,7 +19,7 @@
 import { add, scale, toXY, zetaPow } from '../geom/cyclotomic.js';
 import type { FPose, Segment } from '../geom/fk.js';
 import { portFrame, type Placement, type PortsOf } from './frames.js';
-import { levelOf, norm16, portPolarity, roadsOf, type Frame, type Graph } from './model.js';
+import { levelOf, norm16, portPolarity, roadsOf, stubsOf, type Frame, type Graph } from './model.js';
 import { centrelineRadiusMm, type Hump, type Part, type Polarity } from '../parts/schema.js';
 
 /** Zeta steps to radians: one step is 22.5 degrees. */
@@ -79,6 +79,13 @@ export interface GraphRender {
    * cut into roads by the same numbers.
    */
   readonly roads: readonly RenderedRoad[];
+  /**
+   * The dead-end roads (schema.ts `Stub`), each one segment in `segments`,
+   * drawn from its end to its buffer; `from` and `to` are both that end.
+   * Apart from `roads`, so a reader that means "a road between two ends"
+   * never meets one. Absent when there are none.
+   */
+  readonly stubs?: readonly RenderedRoad[];
 }
 
 /** One road of one placed piece, and where its segments are in a render's `segments`. */
@@ -108,6 +115,7 @@ export function renderGraph(
   const rendered: RenderedPort[] = [];
   const bodies: Segment[] = [];
   const roads: RenderedRoad[] = [];
+  const stubs: RenderedRoad[] = [];
 
   for (const piece of graph.pieces) {
     const frame = placement.frames.get(piece.pieceId);
@@ -125,6 +133,16 @@ export function renderGraph(
     };
     const portList = ports(piece);
     const count = portList.length;
+    /*
+     * A multi-road piece's road sits at the level of the end it starts from
+     * (a two-level station's raised roads, schema.ts `EndSpec.level`); every
+     * other piece's one road at the piece's own.
+     */
+    const levelsFrom = (port: number) => {
+      if (part.kind !== 'multi-road') return levels;
+      const own = levelOf(frame) + levelOf(portList[port]!.at);
+      return own !== 0 ? { level: own } : {};
+    };
     for (let i = 0; i < count; i++) {
       const world = portFrame(placement, ports, piece, i);
       const p = pose(world);
@@ -226,7 +244,7 @@ export function renderGraph(
         continue;
       }
       if (road.shape.kind === 'straight') {
-        segments.push({ kind: 'straight', from, to, partId: piece.partId, pieceId: piece.pieceId, ...levels });
+        segments.push({ kind: 'straight', from, to, partId: piece.partId, pieceId: piece.pieceId, ...levelsFrom(road.from) });
         record();
         continue;
       }
@@ -235,7 +253,7 @@ export function renderGraph(
           ...s,
           partId: piece.partId,
           pieceId: piece.pieceId,
-          ...levels,
+          ...levelsFrom(road.from),
         })));
         record();
         continue;
@@ -245,7 +263,7 @@ export function renderGraph(
       const lead = road.shape.leadMm ?? 0;
       if (lead > 0) {
         arcFrom = { x: from.x + Math.cos(from.h) * lead, y: from.y + Math.sin(from.h) * lead, h: from.h };
-        segments.push({ kind: 'straight', from, to: arcFrom, partId: piece.partId, pieceId: piece.pieceId, ...levels });
+        segments.push({ kind: 'straight', from, to: arcFrom, partId: piece.partId, pieceId: piece.pieceId, ...levelsFrom(road.from) });
       }
       segments.push({
         kind: 'curve',
@@ -258,13 +276,31 @@ export function renderGraph(
         sweep: road.shape.side,
         partId: piece.partId,
         pieceId: piece.pieceId,
-        ...levels,
+        ...levelsFrom(road.from),
       });
       record();
     }
+    /*
+     * A DEAD-END ROAD (a terminus station's platform track): drawn like a
+     * buffer stop's body, from its end to its buffer, at that end's level.
+     */
+    for (const stub of stubsOf(part)) {
+      const end = portFrame(placement, ports, piece, stub.from);
+      const along = norm16(end.heading + 8);
+      stubs.push({ pieceId: piece.pieceId, from: stub.from, to: stub.from, start: segments.length, count: 1 });
+      segments.push({
+        kind: 'straight',
+        from: pose({ pos: end.pos, heading: along }),
+        to: pose({ pos: add(end.pos, scale(zetaPow(along), stub.lengthMm)), heading: along }),
+        partId: piece.partId,
+        pieceId: piece.pieceId,
+        stop: true,
+        ...levelsFrom(stub.from),
+      });
+    }
   }
 
-  return { segments, ports: rendered, bodies, roads };
+  return { segments, ports: rendered, bodies, roads, ...(stubs.length > 0 ? { stubs } : {}) };
 }
 
 /**

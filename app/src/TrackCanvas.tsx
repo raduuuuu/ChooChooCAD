@@ -38,6 +38,7 @@ import {
   gridPath,
   gridStep,
   clickableEndsOf,
+  inLastPass,
   type ClickableEnd,
   endHitRadiusMm,
   labelSpot,
@@ -157,6 +158,10 @@ const BRIDGE_CASING_MM = 8;
  * same height, which is what one raised level means.
  */
 const SHADOW_OFFSET_MM = 14;
+/** How far a raised end's dot throws its shadow, the same way: less than the track's, so the shadow stays joined to its dot. */
+const PORT_SHADOW_MM = 5;
+/** An end's dot, its radius in millimetres: a raised end within this of a floor end covers it. */
+const END_DOT_MM = 8;
 
 /**
  * A piece's cast shadow (owner's choice, 2026-10-23: "a clear graphical
@@ -703,28 +708,64 @@ export function TrackCanvas({
     () => [segments.filter((sg) => (sg.level ?? 0) < 1), segments.filter((sg) => (sg.level ?? 0) >= 1)] as const,
     [segments],
   );
+  /** Pieces with raised wood of their own: each is drawn whole in the last pass, ends, joints and all (`inLastPass`). */
+  const drawnLast = useMemo(() => new Set(raisedSegments.flatMap((sg) => (sg.pieceId !== undefined ? [sg.pieceId] : []))), [raisedSegments]);
+  /*
+   * STATIONS WITH ENDS ON TWO LEVELS: each of their ends says which it is on,
+   * in its name. Eight ends of one piece, some 10mm apart, are otherwise
+   * eight "Free socket end"s (design review 2026-12-01, D1). Other pieces'
+   * ends keep the names they have: a ramp has an end on each level too, and
+   * it is not one of these, having only the two.
+   */
+  const bothLevels = useMemo(() => {
+    const seen = new Map<string, { levels: Set<boolean>; ends: number }>();
+    for (const p of renderedPorts) {
+      const s = seen.get(p.pieceId) ?? { levels: new Set<boolean>(), ends: 0 };
+      s.levels.add((p.level ?? 0) >= 1);
+      s.ends += 1;
+      seen.set(p.pieceId, s);
+    }
+    return new Set([...seen].filter(([, s]) => s.levels.size === 2 && s.ends > 2).map(([id]) => id));
+  }, [renderedPorts]);
   /*
    * FREE FLOOR ENDS UNDER RAISED WOOD (TODO P3). Raised track is drawn after
    * the floor's ends, so where it covers one the wood takes the click and the
    * end can be reached only from the layout list. Keyboard users already use
    * the list; this line tells a mouse user it exists.
    */
-  const hiddenEndKeys = useMemo(
-    () =>
-      raisedSegments.length === 0
-        ? new Set<string>()
-        : new Set(renderedPorts.filter(
-            (p) => p.free && (p.level ?? 0) === 0 && onPlank(p.x, p.y, raisedSegments, (id) => resolve(id).plankWidthMm / 2),
-          ).map((p) => `${p.pieceId}#${p.port}`)),
-    [renderedPorts, raisedSegments, resolve],
-  );
+  const hiddenEndKeys = useMemo(() => {
+    if (raisedSegments.length === 0) return new Set<string>();
+    const half = (id: string) => resolve(id).plankWidthMm / 2;
+    const raisedEnds = renderedPorts.filter((q) => (q.level ?? 0) >= 1);
+    const underAnEnd = (p: { readonly x: number; readonly y: number }) => raisedEnds.some((q) => Math.hypot(q.x - p.x, q.y - p.y) <= END_DOT_MM);
+    /*
+     * Not an end of a piece that has raised wood of its own (a two-level
+     * station): that piece, its ends and its joints are all drawn in the
+     * raised pass, last, so nothing covers them, whatever raised track is
+     * joined to its deck beside them.
+     *
+     * UNDER THE WOOD, OR UNDER A RAISED END. Not merely on the wood's edge:
+     * raised track that ends on the very line a floor end sits on (track
+     * leaving a two-level station side by side, 10mm apart) covers half the
+     * dot at most, and the end still takes the click. But a raised end on
+     * the SAME spot (a raised straight laid right over a floor one) covers
+     * the whole dot and takes its click, though the floor end is only on the
+     * wood's edge: that one is hidden. The wood is all the raised planks
+     * together (`onPlank`): an end under the line where two of them join is
+     * under the wood.
+     */
+    return new Set(renderedPorts.filter(
+      (p) => p.free && (p.level ?? 0) === 0 && !drawnLast.has(p.pieceId)
+        && (onPlank(p.x, p.y, raisedSegments, half, 1) || (onPlank(p.x, p.y, raisedSegments, half) && underAnEnd(p))),
+    ).map((p) => `${p.pieceId}#${p.port}`));
+  }, [renderedPorts, raisedSegments, drawnLast, resolve]);
   const hiddenEnds = hiddenEndKeys.size;
   /*
    * THE ENDS A CLICK CAN MEAN (plan 2026-11-01, eng E1, X1), in drawing order:
    * floor then raised, so a later one is the one on top. A floor end under
    * raised wood is not here: the wood takes that click, as it always did.
    */
-  const clickableEnds = useMemo(() => clickableEndsOf(renderedPorts, hiddenEndKeys), [renderedPorts, hiddenEndKeys]);
+  const clickableEnds = useMemo(() => clickableEndsOf(renderedPorts, hiddenEndKeys, drawnLast), [renderedPorts, hiddenEndKeys, drawnLast]);
   // The same fallback scale the hit areas use before the drawing is measured.
   const reachScale = shown.pxPerMm ?? 1;
   useEffect(() => {
@@ -874,8 +915,7 @@ export function TrackCanvas({
    * (keyboard route, U7b). Ramps sit in the floor pass: their entry frame is
    * the floor, and nothing may overlap one anyway.
    */
-  const raisedIds = new Set(segments.flatMap((sg) => ((sg.level ?? 0) >= 1 && sg.pieceId !== undefined ? [sg.pieceId] : [])));
-  const raisedPiece = (id: string) => raisedIds.has(id);
+  const raisedPiece = (id: string) => drawnLast.has(id);
   const onLevel = (raised: boolean) => (sg: Segment) => ((sg.level ?? 0) >= 1) === raised;
   const portLevel = new Map(renderedPorts.map((p) => [`${p.pieceId}#${p.port}`, p.level ?? 0]));
   const raisedPort = (ref: { pieceId: string; port: number }) => (portLevel.get(`${ref.pieceId}#${ref.port}`) ?? 0) >= 1;
@@ -1236,7 +1276,7 @@ export function TrackCanvas({
           * is the commit; Undo is the way back.
           */}
         {onWeldClick &&
-          welds.filter((w) => raisedPort(w.a) === raised).map((w) => (
+          welds.filter((w) => (raisedPort(w.a) || raisedPiece(w.a.pieceId) || raisedPiece(w.b.pieceId)) === raised).map((w) => (
             <g
               key={`weld-${w.a.pieceId}#${w.a.port}-${w.b.pieceId}#${w.b.port}`}
               className="weld"
@@ -1269,8 +1309,30 @@ export function TrackCanvas({
           * circle is an unfair thing to ask anyone to click, and the SVG is
           * scaled to fit so its on-screen size changes with the layout.
           */}
+        {/*
+          * A RAISED END CASTS THE RAISED SHADOW (DESIGN.md rule 11; design
+          * review 2026-12-01, D3): the sign raised track already has, so a
+          * raised end beside a floor end 10mm away is two marks by sight,
+          * not one. It takes no click. ALL the shadows come before ANY
+          * end's dot: drawn with its own end, a shadow fell on the floor
+          * end beside it whenever that one had been drawn first, and hid
+          * the dot it was there to tell apart (a station turned half round).
+          * Enlarged with the dot, about the end's own point (`k`).
+          * Under every dot, a shadow can be hidden by the dot of an end
+          * beside it (a floor end 10mm away, the station turned an eighth):
+          * kept, because no end's dot is ever covered (D6).
+          */}
         {renderedPorts
-          .filter((p) => p.free && (p.level ?? 0) >= 1 === raised)
+          .filter((p) => p.free && (p.level ?? 0) >= 1 && inLastPass(p.level, p.pieceId, drawnLast) === raised)
+          .map((p) => (
+            // Its end refused: the shadow dims with it (design review 2026-12-01, D5). It is drawn apart from its end, so the end's own dimming does not reach it.
+            <g key={`shadow ${p.pieceId}#${p.port}`} className={unjoinable?.has(`${p.pieceId}#${p.port}`) ? 'port-shadow-mark is-unjoinable' : 'port-shadow-mark'} transform={`translate(${p.x}, ${p.y}) scale(${k})`}>
+              <circle cx={PORT_SHADOW_MM} cy={-PORT_SHADOW_MM} r={10} className="port-shadow" />
+            </g>
+          ))}
+        {renderedPorts
+          // With its piece's pass: a two-level station is drawn in the raised pass, hit area and all, and its floor ends must come after that or the station takes their clicks.
+          .filter((p) => p.free && inLastPass(p.level, p.pieceId, drawnLast) === raised)
           .map((p) => {
             const isArmed =
               armed !== null &&
@@ -1349,6 +1411,8 @@ export function TrackCanvas({
                       ? 'Next piece attaches here, free '
                       : 'Free ') +
                   `${p.polarity} end` +
+                  // Floor and raised are the track's height, never a place on the screen (DESIGN.md rule 7).
+                  (bothLevels.has(p.pieceId) ? ((p.level ?? 0) >= 1 ? ', raised' : ', on the floor') : '') +
                   (refused ? `, can't join the selected end: ${JOIN_REFUSED_SHORT[refused]}` : '')
                 }
                 onKeyDown={(e) => {
@@ -1420,7 +1484,7 @@ export function TrackCanvas({
                   * drawing exists at all: the DONE entry in
                   * docs/plan/generic-TODOS.md.
                   */}
-                <circle cx={0} cy={0} r={8} className={POLARITY_CLASS[p.polarity]} />
+                <circle cx={0} cy={0} r={END_DOT_MM} className={POLARITY_CLASS[p.polarity]} />
                 </g>
               </g>
             );
@@ -1434,7 +1498,8 @@ export function TrackCanvas({
         */}
       {!ghost &&
         suggestions
-          .filter((g) => (g.level >= 1) === raised)
+          // With its ends: a button between two floor ends, one of them a bridge's, is drawn after that bridge's ends or they cover it.
+          .filter((g) => (inLastPass(g.level, g.a.pieceId, drawnLast) || inLastPass(g.level, g.b.pieceId, drawnLast)) === raised)
           .map((g) => {
             const w = 56 * mmPerPx;
             const hgt = (coarse ? 44 : 28) * mmPerPx;

@@ -55,6 +55,14 @@ export interface PlankOverlap {
   /** The shared area, in square millimetres. */
   readonly areaMm2: number;
   /**
+   * The middle of each piece of shared wood, one per pair of drawn segments
+   * (a curve is one segment, however many quads it is cut into),
+   * for track over track only (`findBridges`). `at` is the middle of them
+   * all, which is on no road when one piece crosses several roads of another
+   * (raised track over a terminus's tracks): the route needs each.
+   */
+  readonly places?: readonly (readonly [number, number])[];
+  /**
    * When wood that is not track is in it (plan 2026-11-02, design decision
    * 5): which piece's body, and which part of it, so the verdict can name the
    * building. Absent for track over track.
@@ -113,6 +121,8 @@ interface Quad {
   readonly slope?: { readonly x: number; readonly y: number; readonly dx: number; readonly dy: number; readonly zFrom: number; readonly zTo: number };
   /** A body with measured heights: its bottom and top above the floor, mm. */
   readonly z?: { readonly bottom: number; readonly top: number };
+  /** Which drawn segment this quad is a slice of (a curve is several quads), for a crossing's places. */
+  readonly seg?: number;
   readonly pts: readonly Pt[];
   readonly minX: number;
   readonly minY: number;
@@ -169,28 +179,43 @@ export function plankQuads(s: Segment, half: number, pieceId: string): readonly 
   return out;
 }
 
+/** Eight ways out from a point, for asking whether the wood goes on all round it. */
+const AROUND: readonly Pt[] = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)] as Pt);
+/** What a point on a shared edge may miss both of its planks by, in the arithmetic, mm. */
+const SEAM_SLACK_MM = 1e-6;
+
 /**
  * Whether the point lies on any of these segments' planks (P3, the hidden-end
  * hint): a free floor end under raised wood is covered, and the wood takes
  * its clicks. Each quad is convex and wound counter-clockwise, so inside means
  * on the left of (or on) every edge.
+ *
+ * `insideMm` asks for wood all round the point, that far out, and the wood
+ * is ALL the planks together: a point on the line where two raised pieces
+ * join, or where two slices of one curve meet, is on the edge of each plank
+ * and well inside the wood. Asked of one plank at a time it was inside none.
  */
 export function onPlank(
   x: number,
   y: number,
   segments: readonly Segment[],
   plankHalfWidth: (partId: string) => number,
+  /** How far the wood must go on round the point, mm. 0: on the wood's edge counts. */
+  insideMm = 0,
 ): boolean {
-  return segments.some((s) =>
-    plankQuads(s, plankHalfWidth(s.partId), s.pieceId ?? '').some(
+  const quads = segments.flatMap((s) => plankQuads(s, plankHalfWidth(s.partId), s.pieceId ?? ''));
+  const on = (px: number, py: number, slackMm: number): boolean =>
+    quads.some(
       (q) =>
-        x >= q.minX && x <= q.maxX && y >= q.minY && y <= q.maxY &&
+        px >= q.minX - slackMm && px <= q.maxX + slackMm && py >= q.minY - slackMm && py <= q.maxY + slackMm &&
         q.pts.every((a, i) => {
           const b = q.pts[(i + 1) % q.pts.length]!;
-          return (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) >= 0;
+          // The cross product is the distance from the edge times the edge's length.
+          return (b[0] - a[0]) * (py - a[1]) - (b[1] - a[1]) * (px - a[0]) >= -slackMm * Math.hypot(b[0] - a[0], b[1] - a[1]);
         }),
-    ),
-  );
+    );
+  if (!on(x, y, 0)) return false;
+  return insideMm <= 0 || AROUND.every(([dx, dy]) => on(x + dx * insideMm, y + dy * insideMm, SEAM_SLACK_MM));
 }
 
 function signedArea(pts: readonly Pt[]): number {
@@ -289,7 +314,7 @@ function planksSharingArea(
    * two heights, and a single span per piece would let the last one win.
    */
   const quads: Quad[] = [];
-  for (const s of segments) {
+  for (const [seg, s] of segments.entries()) {
     if (s.pieceId === undefined) continue;
     const lo = s.level ?? 0;
     const hi = lo + (s.rise ?? 0);
@@ -301,7 +326,7 @@ function planksSharingArea(
       ? { bottom: s.decor.floorLevel * CLEARANCE.riseMm + s.decor.bottomMm, top: s.decor.floorLevel * CLEARANCE.riseMm + s.decor.topMm }
       : undefined;
     for (const q of plankQuads(s, s.halfWidthMm ?? plankHalfWidth(s.partId), s.pieceId)) {
-      quads.push({ ...quad(q.pieceId, q.pts, lo, hi, s.body), ...(slope ? { slope } : {}), ...(z ? { z } : {}) });
+      quads.push({ ...quad(q.pieceId, q.pts, lo, hi, s.body), seg, ...(slope ? { slope } : {}), ...(z ? { z } : {}) });
     }
   }
 
@@ -320,7 +345,9 @@ function planksSharingArea(
   });
 
   const seen = new Set<string>();
-  const shared = new Map<string, { a: string; b: string; area: number; sx: number; sy: number; body?: PlankOverlap['body'] }>();
+  /** The shared wood of one pair of drawn segments: its area, and its middle weighted by area. */
+  interface Place { area: number; sx: number; sy: number }
+  const shared = new Map<string, { a: string; b: string; area: number; sx: number; sy: number; places: Map<string, Place>; body?: PlankOverlap['body'] }>();
   for (const cell of grid.values()) {
     for (let m = 0; m < cell.length; m++) {
       for (let n = m + 1; n < cell.length; n++) {
@@ -351,7 +378,7 @@ function planksSharingArea(
         const entry = shared.get(pk) ?? {
           a: p.pieceId < q.pieceId ? p.pieceId : q.pieceId,
           b: p.pieceId < q.pieceId ? q.pieceId : p.pieceId,
-          area: 0, sx: 0, sy: 0,
+          area: 0, sx: 0, sy: 0, places: new Map<string, Place>(),
         };
         // The first body seen names the pair; a track quad never displaces it.
         const hit = p.role ? { pieceId: p.pieceId, role: p.role } : q.role ? { pieceId: q.pieceId, role: q.role } : undefined;
@@ -359,6 +386,18 @@ function planksSharingArea(
         entry.area += area;
         entry.sx += (cx / region.length) * area;
         entry.sy += (cy / region.length) * area;
+        /*
+         * ONE PLACE PER PAIR OF DRAWN SEGMENTS, not per pair of quads: a
+         * curve is cut into several quads, and a place for each would stop a
+         * train at the first slice of a curve it passes under, where one
+         * place stops it at the middle, as a single `at` always has.
+         */
+        const sk = `${p.seg},${q.seg}`;
+        const place = entry.places.get(sk) ?? { area: 0, sx: 0, sy: 0 };
+        place.area += area;
+        place.sx += (cx / region.length) * area;
+        place.sy += (cy / region.length) * area;
+        entry.places.set(sk, place);
         shared.set(pk, entry);
       }
     }
@@ -367,7 +406,13 @@ function planksSharingArea(
   const out: PlankOverlap[] = [];
   for (const e of shared.values()) {
     if (e.area < (e.body ? OVERLAP_MIN_AREA_BODY_MM2 : OVERLAP_MIN_AREA_MM2)) continue;
-    out.push({ a: e.a, b: e.b, at: [e.sx / e.area, e.sy / e.area], areaMm2: e.area, ...(e.body ? { body: e.body } : {}) });
+    out.push({
+      a: e.a, b: e.b, at: [e.sx / e.area, e.sy / e.area], areaMm2: e.area,
+      ...(e.body ? { body: e.body } : {}),
+      // Places are the route's (track over track); a same-level overlap is one marker.
+      // A place of its own only when it is wood enough to be a crossing: an edge nicked by half a millimetre stops no train.
+      ...(wantSameLevel ? {} : { places: [...e.places.values()].filter((pl) => pl.area >= OVERLAP_MIN_AREA_MM2).map((pl) => [pl.sx / pl.area, pl.sy / pl.area] as const) }),
+    });
   }
   // Stable order, so markers and counts do not reshuffle between edits.
   return out.sort((x, y) => (x.a === y.a ? x.b.localeCompare(y.b) : x.a.localeCompare(y.a)));

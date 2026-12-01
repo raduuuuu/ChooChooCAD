@@ -180,9 +180,12 @@ export function addPiece(
    * D14), so a crossing joined by its third end carries on at its fourth,
    * not round the corner at its first.
    */
-  const onward = ports(piece)[joinBy]?.along?.[0];
-  const select: PortRef | null =
-    portCount > 1 ? { pieceId, port: onward ?? (joinBy === 0 ? 1 : 0) } : null;
+  const joined = ports(piece)[joinBy];
+  const onward = joined?.along?.[0];
+  // A dead-end road (a terminus's track) leads to a buffer inside the piece, so no road carries on: the next track's end, to build out from the next platform.
+  // Put down on its own it is joined by none, and its first track is as free as the rest: that one, not the second.
+  const next = joined?.deadEnd ? (attaching ? (joinBy + 1) % portCount : 0) : (onward ?? (joinBy === 0 ? 1 : 0));
+  const select: PortRef | null = portCount > 1 ? { pieceId, port: next } : null;
   return { graph: { pieces, welds, anchors }, select };
 }
 

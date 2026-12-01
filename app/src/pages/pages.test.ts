@@ -710,6 +710,10 @@ describe('layout pages', () => {
     expect(kindWord(resolve('EE'))).toBe('double curve');
     expect(kindWord(resolve('SA'))).toBe('bridge');
     expect(kindWord(resolve('GS'))).toBe('station');
+    // A terminus has no road between two ends; it is a station, not a crossing. Fails when the `stubs` line is removed from `kindWord`: `expected 'crossing' to be 'station'`. Run.
+    expect(kindWord(resolve('ZH'))).toBe('station');
+    // A two-level station is named by its own word. Fails when `EM` is taken out of STRUCTURE_WORDS: `expected 'crossing' to be 'station'`. Run.
+    expect(kindWord(resolve('EM'))).toBe('station');
     expect(kindWord(resolve('S'))).toBe('buffer');
     expect(kindWord(resolve('TT'))).toBe('straight piece');
     const kinds = (slug: string) => every.find((p) => p.slug === slug)!.kinds;
@@ -820,7 +824,7 @@ describe('layout pages', () => {
   });
 
   /*
-   * THE READER CAME FOR ONE NUMBER (design review 2026-11-24, D3, D4, D5, D8,
+   * THE READER CAME FOR ONE NUMBER (design review of 24 November 2026, D3, D4, D5, D8,
    * D9): the tables come before the explanation, every section can be jumped
    * to, a kind runs shortest first, and a length says what it is measured
    * between.

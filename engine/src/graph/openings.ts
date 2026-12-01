@@ -12,7 +12,8 @@
  *
  *   plain raised track over floor track ── opening = the ramp's rise ─────────┐
  *   a bridge or deck with a stated opening ── opening = the part's figure ────┼─▶ margin = opening - plank - train
- *   a tunnel piece ── opening = its LOWEST vault, floor to underside ─────────┘    fits when margin > 0
+ *   a tunnel piece ── opening = its LOWEST vault, floor to underside ─────────┤    fits when margin > 0
+ *   a piece's own deck over its floor roads ── opening = the part's figure ───┘
  *
  * THE MARGIN IS JUDGED UNROUNDED (app-focus review 2026-11-04, eng D1):
  * rounding first let -0.2mm read as "about 0mm to spare". At 0mm or less the
@@ -44,14 +45,30 @@ export const trainMargin = (openingMm: number, f: TrainFigures): number => openi
 export const trainFits = (openingMm: number, f: TrainFigures): boolean => trainMargin(openingMm, f) > 0;
 
 export interface Opening {
-  /** Plain raised track, a bridge or deck with its own stated opening, or a tunnel the train goes through. */
-  readonly kind: 'raised' | 'bridge' | 'tunnel';
-  /** The piece overhead. For a tunnel, the tunnel piece itself. */
+  /**
+   * Plain raised track, a bridge or deck with its own stated opening, a
+   * tunnel the train goes through, or a piece's own deck over its floor roads.
+   */
+  readonly kind: 'raised' | 'bridge' | 'tunnel' | 'deck';
+  /** The piece overhead. For a tunnel or a piece's own deck, that piece itself. */
   readonly over: string;
-  /** The piece the train is on there. For a tunnel, the tunnel piece itself. */
+  /** The piece the train is on there. For a tunnel or a piece's own deck, that piece itself. */
   readonly under: string;
-  /** Where the two cross on the plan, in millimetres. Null for a tunnel: the opening is the whole piece. */
+  /** Where the two cross on the plan, in millimetres. Null for a tunnel or a piece's own deck: the opening is the whole road. */
   readonly at: readonly [number, number] | null;
+  /**
+   * Every place the two pieces' track crosses, one per pair of drawn
+   * segments (overlap.ts `places`). `at` is their one middle, which lies on
+   * no road when raised track crosses several roads of one piece; the route
+   * reads these, so each road under the crossing is stopped at its own place.
+   */
+  readonly places?: readonly (readonly [number, number])[];
+  /**
+   * The one road of `under` this opening is over, by its two ends. Set for a
+   * piece's own deck, which covers its floor roads and not its raised ones.
+   * Absent: every road of `under` that passes the place.
+   */
+  readonly road?: readonly [number, number];
   /** Floor to the underside of what is overhead. */
   readonly openingMm: number;
   /** True when that height was not read off a real piece. */
@@ -69,7 +86,11 @@ const made = (
   openingMm: number,
   estimated: boolean,
   f: TrainFigures,
-): Opening => ({ kind, over, under, at, openingMm, estimated, marginMm: trainMargin(openingMm, f), fits: trainFits(openingMm, f) });
+  more: Pick<Opening, 'places' | 'road'> = {},
+): Opening => ({ kind, over, under, at, openingMm, estimated, marginMm: trainMargin(openingMm, f), fits: trainFits(openingMm, f), ...more });
+
+/** A crossing's places, when it kept more than its one middle. */
+const placesOf = (c: PlankOverlap | undefined): Pick<Opening, 'places'> => (c?.places && c.places.length > 1 ? { places: c.places } : {});
 
 /** A bridge's or a raised deck's own stated opening, or undefined when the part states none. */
 export function statedOpening(part: Part): { readonly openingMm: number; readonly estimated: boolean } | undefined {
@@ -103,10 +124,39 @@ export function bridgeOpenings(
   f: TrainFigures,
   crossings: readonly PlankOverlap[] = [],
 ): Opening[] {
-  const placeOf = (x: string, y: string) => crossings.find((c) => (c.a === x && c.b === y) || (c.a === y && c.b === x))?.at ?? null;
+  const crossingOf = (x: string, y: string) => crossings.find((c) => (c.a === x && c.b === y) || (c.a === y && c.b === x));
   return underBridges.flatMap(({ bridge, under }) => {
     const stated = statedOpening(partOf(bridge));
-    return stated ? [made('bridge', bridge, under, placeOf(bridge, under), stated.openingMm, stated.estimated, f)] : [];
+    const crossing = crossingOf(bridge, under);
+    return stated ? [made('bridge', bridge, under, crossing?.at ?? null, stated.openingMm, stated.estimated, f, placesOf(crossing))] : [];
+  });
+}
+
+/**
+ * The opening under a piece's own deck (schema.ts `MultiRoadPart.deckClearanceMm`),
+ * and the roads it is over: those whose ends are on the floor. Undefined when
+ * the part states none. An opening on a piece nobody has measured is an estimate.
+ */
+export function deckOpening(part: Part): { readonly openingMm: number; readonly estimated: boolean; readonly roads: readonly (readonly [number, number])[] } | undefined {
+  if (part.kind !== 'multi-road' || part.deckClearanceMm === undefined) return undefined;
+  const roads = part.roads.filter((r) => part.ports[r.from]?.level === undefined).map((r) => [r.from, r.to] as const);
+  return { openingMm: part.deckClearanceMm, estimated: part.dimensions.status === 'unverified', roads };
+}
+
+/**
+ * Each floor road under its own piece's deck, in the order given. No crossing
+ * finds these: a piece is never checked against itself (overlap.ts), so the
+ * part says it. One per road, naming the road, so a train on a raised road of
+ * the same piece is not stopped.
+ */
+export function deckOpenings(
+  pieces: readonly { readonly pieceId: string; readonly partId: string }[],
+  resolve: (partId: string) => Part,
+  f: TrainFigures,
+): Opening[] {
+  return pieces.flatMap((p) => {
+    const deck = deckOpening(resolve(p.partId));
+    return deck ? deck.roads.map((road) => made('deck', p.pieceId, p.pieceId, null, deck.openingMm, deck.estimated, f, { road })) : [];
   });
 }
 
@@ -135,13 +185,13 @@ export function raisedOpenings(crossings: readonly PlankOverlap[], segments: rea
   }
   return crossings.map((c) => {
     const aOver = (top.get(c.a) ?? 0) >= (top.get(c.b) ?? 0);
-    return made('raised', aOver ? c.a : c.b, aOver ? c.b : c.a, c.at, f.riseMm, false, f);
+    return made('raised', aOver ? c.a : c.b, aOver ? c.b : c.a, c.at, f.riseMm, false, f, placesOf(c));
   });
 }
 
 /**
- * Every opening on the layout: plain raised crossings, bridges, tunnels, in
- * that order. A crossing under a bridge that states its own opening is that
+ * Every opening on the layout: plain raised crossings, bridges, tunnels, a
+ * piece's own deck, in that order. A crossing under a bridge that states its own opening is that
  * bridge's, not plain raised track: it is listed once, with the bridge's figure.
  */
 export function openings(
@@ -161,5 +211,5 @@ export function openings(
   const bridged = bridgeOpenings(facts.underBridges, partOf, f, facts.crossings);
   const own = new Set(bridged.map((o) => `${o.over}|${o.under}`));
   const raised = raisedOpenings(facts.bridges, segments, f).filter((o) => !own.has(`${o.over}|${o.under}`));
-  return [...raised, ...bridged, ...tunnelOpenings(pieces, resolve, f)];
+  return [...raised, ...bridged, ...tunnelOpenings(pieces, resolve, f), ...deckOpenings(pieces, resolve, f)];
 }
