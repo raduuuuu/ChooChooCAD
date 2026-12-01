@@ -65,6 +65,14 @@ jobs:
         if: steps.changed.outputs.run == 'true'
         run: pipx install uv==0.12.19
 
+      # The OpenSCAD build is a desktop program and loads its graphics
+      # libraries even to write a file. The runner image has no display and
+      # ships without them (first run, 2026-12-01: "libEGL.so.1: cannot open
+      # shared object file").
+      - name: Libraries OpenSCAD loads
+        if: steps.changed.outputs.run == 'true'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libgl1 libglu1-mesa libxkbcommon0 libfontconfig1
+
       # --fetch downloads the pinned OpenSCAD build and refuses any other file
       # (address and checksum in scadCheck.ts). A missing tool is exit 2, a
       # failed piece exit 1: neither is ever a skip.
@@ -72,4 +80,6 @@ jobs:
         if: steps.changed.outputs.run == 'true'
         env:
           FDM_CHECK_DIR: ${{ github.workspace }}/.tools/fdm
+          # No display on a runner: Qt draws to nothing.
+          QT_QPA_PLATFORM: offscreen
         run: bun run scad:check --fetch
