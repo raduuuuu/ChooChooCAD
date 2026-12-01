@@ -34,7 +34,7 @@ import {
   ACTION_WHEN_CROSSING,
   ACTION_WHEN_LEVEL_MISMATCH,
   ACTION_WHEN_RAISED,
-  ACTION_WHEN_THIRD_LEVEL,
+  thirdLevelAction,
   actionWhenOpenRuns,
   isJoinAction,
   FAILURE_COPY,
@@ -542,7 +542,7 @@ function impossibleAction(e: VerdictView, buildings: number): string {
   if (e.polarityCount > 0 || e.clashCount > 0) return ACTION_FOR_VERDICT.IMPOSSIBLE;
   if (e.overlapCount > 0) return buildings === e.overlapCount ? ACTION_WHEN_BUILDING : ACTION_WHEN_CROSSING;
   if (e.levelMismatchCount > 0) return ACTION_WHEN_LEVEL_MISMATCH;
-  if (e.thirdLevelCount > 0) return ACTION_WHEN_THIRD_LEVEL;
+  if (e.thirdLevelCount > 0) return thirdLevelAction(e.thirdLevelCount, e.thirdLevelStations ?? 0);
   return ACTION_FOR_VERDICT.IMPOSSIBLE;
 }
 
@@ -680,6 +680,12 @@ function LoopAt({ at }: { at: number | null }) {
       {' '}In the loop through piece <span className="num">{at}</span>.
     </>
   );
+}
+
+/** What reaches a third level: ramps, stations with raised roads of their own, or both. */
+export function thirdLevelWord(count: number, stations: number): string {
+  const word = stations === 0 ? 'ramp' : stations === count ? 'station' : 'piece';
+  return count === 1 ? word : `${word}s`;
 }
 
 export function VerdictLine({
@@ -854,7 +860,7 @@ export function VerdictLine({
           ) : e.clashCount === 0 && e.thirdLevelCount > 0 ? (
             <span className="verdict-text">
               Can&rsquo;t be built. <span className="num">{e.thirdLevelCount}</span>{' '}
-              {e.thirdLevelCount === 1 ? 'ramp' : 'ramps'} would lift track to a third level. Only two levels are
+              {thirdLevelWord(e.thirdLevelCount, e.thirdLevelStations ?? 0)} would lift track to a third level. Only two levels are
               supported.
               <Unmarked n={levelUnmarked} />
             </span>

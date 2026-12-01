@@ -29,7 +29,8 @@ import { bendWords, type BendWords } from '../../engine/src/joints/bendWords.js'
 import { bendLimit } from '../../engine/data/bendLimit.js';
 import type { PlankOverlap } from '../../engine/src/graph/overlap.js';
 import type { Part } from '../../engine/src/parts/schema.js';
-import { bridgeOpenings, tunnelOpenings } from '../../engine/src/graph/openings.js';
+import { bridgeOpenings, deckOpenings, tunnelOpenings } from '../../engine/src/graph/openings.js';
+import { nameInSentence } from './verdictAction.js';
 import { CLEARANCE } from '../../engine/data/rampSeeds.js';
 import { STRUCTURE_WORDS } from '../../engine/data/structureSeeds.js';
 import type { BridgeNote, SupportNote } from './VerdictLine.js';
@@ -81,8 +82,10 @@ export interface VerdictView {
   readonly polarityCount: number;
   /** Joints whose ends sit on different levels: the loop never comes back down. */
   readonly levelMismatchCount: number;
-  /** Ramps that would climb to a third level. */
+  /** Ramps, and stations with raised roads, that would reach a third level. */
   readonly thirdLevelCount: number;
+  /** How many of those are stations, not ramps. Absent means none. */
+  readonly thirdLevelStations?: number;
   /** Places where raised track crosses floor track: bridges, for the clearance note. */
   readonly bridgeCount: number;
   /** Any track off the floor, for the supports note (design 3A). */
@@ -149,6 +152,7 @@ const impossible = (r: GraphResult): boolean =>
 const levelsOf = (r: GraphResult) => ({
   levelMismatchCount: r.levelMismatches.length,
   thirdLevelCount: r.thirdLevels.length,
+  thirdLevelStations: r.thirdLevels.filter((t) => t.station).length,
   bridgeCount: r.bridges.length,
   raised: r.raised,
   openRuns: r.runs.open,
@@ -278,6 +282,29 @@ export function tunnelNotesOf(
     through: true as const,
     ...(o.estimated ? { estimated: true } : {}),
   }));
+}
+
+/**
+ * The room under each piece's own deck (a two-level station's floor roads),
+ * said once per piece however many roads run under it.
+ */
+export function deckNotesOf(
+  pieces: readonly { readonly pieceId: string; readonly partId: string }[],
+  resolve: (partId: string) => Part,
+  numberOf: (pieceId: string) => number,
+): BridgeNote[] {
+  const partId = new Map(pieces.map((p) => [p.pieceId, p.partId]));
+  const seen = new Set<string>();
+  return deckOpenings(pieces, resolve, CLEARANCE).flatMap((o) => {
+    if (seen.has(o.over)) return [];
+    seen.add(o.over);
+    return [{
+      name: `deck of the ${nameInSentence(resolve(partId.get(o.over)!))}`,
+      piece: numberOf(o.over),
+      clearanceMm: o.openingMm,
+      ...(o.estimated ? { estimated: true } : {}),
+    }];
+  });
 }
 
 /**

@@ -43,7 +43,7 @@ import { CLEARANCE, RAMP_SEEDS } from './rampSeeds.js';
 import { DECORATED_SEEDS, type DecoratedSpec } from './decoratedSeeds.js';
 import { BUFFER_SEEDS } from './bufferSeeds.js';
 import { STRUCTURE_SEEDS } from './structureSeeds.js';
-import { CRANE_SEEDS, TRACK_DECOR_SEEDS } from './trackDecorSeeds.js';
+import { CRANE_SEEDS, STATION_SEEDS, TRACK_DECOR_SEEDS } from './trackDecorSeeds.js';
 import { stored, write } from './storage.js';
 import { CROSSING_SEEDS, MULTI_ROAD_SEEDS, SWITCH_SEEDS } from './switchSeeds.js';
 import { THIRD_PARTY_SEEDS } from './thirdParty.js';
@@ -57,7 +57,7 @@ const PLAIN_BUILT_IN: readonly Part[] = [
   // A structure's drawn detail is shapes too, its boxes derived like a decorated piece's (eng D3, D6).
   ...STRUCTURE_SEEDS.map((p): Part => (p.decor ? { ...p, decorBody: decorBoxesOf(`Structure ${p.id}`, p.decor, CLEARANCE.riseMm) } : p)),
   // Track with its own decoration that works like no standard part (the cargo crane's two tracks).
-  ...[...CRANE_SEEDS, ...TRACK_DECOR_SEEDS].map((p): Part => ({ ...p, decorBody: decorBoxesOf(`Part ${p.id}`, p.decor ?? [], CLEARANCE.riseMm) })),
+  ...[...CRANE_SEEDS, ...TRACK_DECOR_SEEDS, ...STATION_SEEDS].map((p): Part => ({ ...p, decorBody: decorBoxesOf(`Part ${p.id}`, p.decor ?? [], CLEARANCE.riseMm) })),
   ...THIRD_PARTY_SEEDS,
 ];
 

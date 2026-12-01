@@ -523,6 +523,7 @@ export const STRUCTURE_SEEDS = [STATION, RISER, TRACK_SUPPORT, TUNNEL_OVERPASS, 
 /** How the app names each structure in a sentence, and what its list line says it carries (design decision 5). */
 export const STRUCTURE_WORDS: Readonly<Record<string, { readonly word: string; readonly carries: string }>> = {
   ST: { word: 'station', carries: 'road raised, footprint on the floor' },
+  EM: { word: 'station', carries: 'two roads on the floor, two raised over them' },
   RS: { word: 'riser', carries: 'road raised on legs, floor track passes under' },
   TS: { word: 'support', carries: 'holds raised track, no track connections' },
   TO: { word: 'tunnel', carries: 'road raised over a passage, floor track passes through' },

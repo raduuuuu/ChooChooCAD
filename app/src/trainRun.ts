@@ -11,6 +11,7 @@ import type { Graph } from '../../engine/src/graph/model.js';
 import { openings } from '../../engine/src/graph/openings.js';
 import type { GraphRender } from '../../engine/src/graph/render.js';
 import { journeyEnds, startJourney, walkRoute, type Journey, type JourneyEnds, type Route } from '../../engine/src/graph/route.js';
+import { nameInSentence } from './verdictAction.js';
 import type { GraphResult } from '../../engine/src/graph/solve.js';
 import type { Part } from '../../engine/src/parts/schema.js';
 import { carsOn, dice, distanceAfter, journeyWords, startOf, type TrainAt } from './playback.js';
@@ -64,7 +65,7 @@ export function planRun(input: TrainRunInput): TrainRun | null {
     trainMm: CLEARANCE.trainMm,
     trainMeasured: CLEARANCE.trainMeasured,
     numberOf: (id) => number.get(id)!,
-    nameOf: (id) => partOf.get(id)!.name.toLowerCase(),
+    nameOf: (id) => nameInSentence(partOf.get(id)!),
     endsOf: (id) => {
       const piece = graph.pieces.find((p) => p.pieceId === id);
       return piece ? ports(piece).length : 0;

@@ -748,7 +748,10 @@ export interface BodyBox {
  * no supports from the user (bridges eng D3).
  */
 export const isStructure = (p: Part): boolean =>
-  p.kind === 'block' || p.body !== undefined || (p.kind === 'straight' && (p.deck !== undefined || p.hump !== undefined));
+  p.kind === 'block' || p.body !== undefined || (p.kind === 'straight' && (p.deck !== undefined || p.hump !== undefined)) || hasRaisedEnd(p);
+
+/** True for a multi-road piece that carries a road of its own one level up (a two-level station). */
+export const hasRaisedEnd = (p: Part): boolean => p.kind === 'multi-road' && p.ports.some((e) => e.level !== undefined);
 
 /**
  * A BLOCK: wood with no ends, only a body (plan 2026-11-02, X1: the bridge
@@ -817,6 +820,25 @@ export interface EndSpec {
   readonly name: string;
   /** 'heel' only where roads meet at the end, as on a switch. Naming only. */
   readonly kind?: 'heel';
+  /**
+   * A RAISED END (the two-level station, 2026-11-30): this end, and the road
+   * from it, sit one level above the piece's own frame, which stays on its
+   * floor roads. A road joins two ends of one level. Built-in only, like a
+   * straight's `deck`: a sent piece that carries it is refused
+   * (untrustedPart.ts), so nothing unchecked can put an end off the floor.
+   */
+  readonly level?: 1;
+}
+
+/**
+ * A DEAD-END ROAD (the terminus station, 2026-11-30): track running
+ * `lengthMm` straight in from the end `from` to a buffer inside the piece.
+ * A train comes in by that end, runs to the buffer and stops; nothing joins
+ * at the far point. Drawn and overlap-checked like a buffer stop's body.
+ */
+export interface Stub {
+  readonly from: number;
+  readonly lengthMm: number;
 }
 
 /** How a road runs between its two ends, as walked from `from`. */
@@ -861,7 +883,8 @@ export interface Road {
 }
 
 /**
- * A MULTI-ROAD PIECE: three or more ends, joined by two or more roads.
+ * A MULTI-ROAD PIECE: three or more ends, joined by two or more roads, or
+ * each ending inside the piece (`stubs`).
  *
  * The ENDS are listed, each at an exact pose with its own peg or socket, and
  * the ROADS name which ends they join and how (eng review D9). Both are data,
@@ -887,6 +910,15 @@ export interface MultiRoadPart extends PartBase {
   readonly kind: 'multi-road';
   readonly ports: readonly EndSpec[];
   readonly roads: readonly Road[];
+  /** Roads that end at a buffer inside the piece: a terminus station's platform tracks. Built-in only. */
+  readonly stubs?: readonly Stub[];
+  /**
+   * The opening under this piece's own deck, floor to its underside, where
+   * its raised roads stand over its floor roads (a two-level station). A
+   * train on a floor road runs under it; one on a raised road does not.
+   * Built-in only, like a straight's `deckClearanceMm`.
+   */
+  readonly deckClearanceMm?: number;
   /**
    * The palette card's size, e.g. "r202" for a switch whose arc is an E, or
    * "108 x 108" for a crossing.

@@ -23,6 +23,7 @@
 import { add, fromInt, scale, zetaPow, type Cyc } from '../src/geom/cyclotomic.js';
 import { domeBarrel, domeTop } from '../src/parts/dome.js';
 import type { DecorDome, DecorPrism, DecorShape, DecorSlab, MultiRoadPart, Paint, SlopBudget, StraightPart } from '../src/parts/schema.js';
+import { CLEARANCE } from './rampSeeds.js';
 
 const ESTIMATED_SLOP: SlopBudget = { axialMm: 0.8, angularDeg: 1.5, calibrationStatus: 'estimated' };
 const PROFILE = { heightMm: 0, gaugeWidthMm: 26, plankWidthMm: 40, plankThicknessMm: 12, grooveWidthMm: 6 } as const;
@@ -439,6 +440,245 @@ export const LAUSANNE_STATION: StraightPart = {
   slop: ESTIMATED_SLOP, ...PROFILE,
 };
 
+/*
+ * TWO PRINTED STATIONS WITH FOUR TRACKS EACH (2026-11-30), read off the
+ * printable designs' own meshes like the two before them, and drawn the same
+ * way: every shape the print's one grey, the track beech. Where each comes
+ * from is in engine/data/origins.ts. Each is several prints put together;
+ * here it is one piece, as it stands when built.
+ *
+ * A point of either design is (along, across) from the middle of its own
+ * footprint, as the mesh has it; `designBox` moves it to the piece's frame,
+ * whose origin is the first track's near end: each design gives where that
+ * end is, across and along.
+ */
+const designBox = (acrossOfFirstTrack: number, alongOfFirstTrack: number) =>
+  (x0: number, x1: number, y0: number, y1: number, bottomMm: number, topMm: number, noun: string, more: Partial<DecorSlab> = {}): DecorSlab =>
+    ({ ...slab((x0 + x1) / 2 - alongOfFirstTrack, (y0 + y1) / 2 - acrossOfFirstTrack, x1 - x0, y1 - y0, bottomMm, topMm, noun, PRINT), ...more });
+const designPrism = (acrossOfFirstTrack: number, alongOfFirstTrack: number) =>
+  (x0: number, x1: number, sectionMm: readonly (readonly [number, number])[], noun: string, more: Partial<DecorPrism> = {}): DecorPrism =>
+    ({ kind: 'prism', fromMm: x0 - alongOfFirstTrack, toMm: x1 - alongOfFirstTrack, sectionMm: sectionMm.map(([y, z]) => [y - acrossOfFirstTrack, z] as const), noun, paint: PRINT, ...more });
+/** The same shape either side of a design's middle line. */
+const bothSides = <T>(make: (y0: number, y1: number) => T) => (y0: number, y1: number): T[] => [make(y0, y1), make(-y1, -y0)];
+
+/*
+ * THE ZÜRICH HB STATION: a terminus. Four tracks, 92 and 68 apart, run in
+ * from one side under a roof and end at buffers; none goes through.
+ *
+ *   from above (mm from the footprint's middle; the tracks' ends at -108)
+ *
+ *   across
+ *    160 +--------------------------+---------+--+
+ *    126 |== track 4 ============[] |         |  |   [] buffer, its face 236
+ *     80 |  platform, 2 columns  Y  |concourse|fa|      from the track's end
+ *     34 |== track 3 ============[] |         |ca|
+ *      0 |  platform                |         |de|   facade: 12 thick, an
+ *    -34 |== track 2 ============[] |         |  |      arch in its middle
+ *    -80 |  platform, 2 columns  Y  |         |  |
+ *   -126 |== track 1 ============[] |         |  |
+ *   -160 +--------------------------+---------+--+
+ *      -108                       128       204 218   along
+ *
+ * - Platforms 16 tall; the tracks lie in beds between them, on the floor.
+ * - Eight columns, each a Y, hold two platform roofs and two concourse roofs
+ *   at 97. The roofs are drawn in 3D only and stop nothing: track one level
+ *   up passes under them, and is stopped by the columns and the facade.
+ * - The facade: a middle block to 123 with an arched doorway 40 wide and 84
+ *   to its crown, an attic to 143 under a mast to 149, a range either side to 104 and a pavilion
+ *   at each end to 128.
+ *
+ * READ OFF THE MESH, to the millimetre, but for the furniture on the
+ * platforms and the concourse, drawn as plain boxes where the mesh has
+ * something standing, and the concourse roof's slope, drawn in three steps.
+ * Not measured on a printed one.
+ */
+const ZH_FIRST = -126;
+/** Along, where the tracks' near ends are. */
+const ZH_START = -108;
+const ZH_TRACKS = [-126, -34, 34, 126] as const;
+/** From a track's end to its buffer's face. */
+const ZH_ROAD = 236;
+const zb = designBox(ZH_FIRST, ZH_START);
+const zp = designPrism(ZH_FIRST, ZH_START);
+const ZH_ROOF = { solid: false } as const;
+const zhFacade = (): DecorShape[] => {
+  const F0 = 204, F1 = 216;
+  return [
+    // The middle block: two piers, and over the doorway a wall from its arch's crown.
+    ...bothSides((y0, y1) => zb(F0, F1, y0, y1, 16, 123, 'station'))(20, 44),
+    zb(F0, F1, -20, 20, 84, 123, 'station'),
+    // The arch's two haunches, from where it springs (70) to its crown.
+    zp(F0, F1, [[-20, 70], [-20, 84], [-6, 84]], 'station'),
+    zp(F0, F1, [[20, 70], [6, 84], [20, 84]], 'station'),
+    zb(F0, F1, -16, 16, 123, 132, 'station'),
+    zb(F0, F1, -4, 4, 132, 143, 'station'),
+    // A mast on the attic, the station's highest point.
+    zb(F0, 212, -9, -7, 132, 149, 'station'),
+    // A range either side, and a pavilion at each end under a stepped gable.
+    ...bothSides((y0, y1) => zb(F0, F1, y0, y1, 16, 104, 'station'))(44, 133),
+    ...bothSides((y0, y1) => zp(F0, F1, [[y0, 16], [y1, 16], [y1, 119], [y1 > 0 ? 153 : -141, 128], [y1 > 0 ? 141 : -153, 128], [y0, 119]], 'station'))(133, 160),
+  ];
+};
+/** A column: a Y across the platform, 6 along, from the platform to the roof it holds. */
+const zhColumn = (x: number, y: number): DecorPrism => zp(x - 3, x + 3, [[y - 3, 16], [y + 3, 16], [y + 18.5, 97], [y - 18.5, 97]], 'column');
+const ZH_DECOR: readonly DecorShape[] = [
+  // The platforms, from the tracks' ends to the concourse, one floor with it as the mesh has it; the tracks' own planks lie between them.
+  zb(-108, 137, -10, 10, 0, 16, 'platform'),
+  ...bothSides((y0, y1) => zb(-108, 137, y0, y1, 0, 16, 'platform'))(57, 103),
+  ...bothSides((y0, y1) => zb(-108, 137, y0, y1, 0, 16, 'platform'))(149, 160),
+  // The buffers, 9 deep and 36 across, behind each track's end beam.
+  ...ZH_TRACKS.map((y) => zb(128, 137, y - 18, y + 18, 0, 26, 'buffer')),
+  // The concourse, from the buffers to the street edge.
+  zb(137, 218, -160, 160, 0, 16, 'concourse'),
+  ...ZH_TRACKS.flatMap((y) => [zb(128, 137, y - 23, y - 18, 0, 16, 'concourse'), zb(128, 137, y + 18, y + 23, 0, 16, 'concourse')]),
+  ...zhFacade(),
+  ...[-80, 80].flatMap((y) => [-45, 55, 136, 178].map((x) => zhColumn(x, y))),
+  // On each platform between two tracks: a name sign, a bench, a stairwell, a lift, a departure board, a clock and a bench.
+  ...[-80, 80].flatMap((y) => [
+    zb(-106, -103, y - 9, y + 9, 16, 47, 'sign'),
+    zb(-96, -80, y - 8, y + 8, 16, 27, 'bench'),
+    zb(-37, 5, y - 10, y + 10, 16, 25, 'stairs'),
+    zb(12, 26, y - 8, y + 8, 16, 55, 'lift'),
+    zb(35, 41, y - 14, y + 14, 16, 64, 'sign'),
+    zb(68, 76, y - 6, y + 6, 16, 62, 'clock'),
+    zb(87, 103, y - 10, y + 10, 16, 37, 'bench'),
+  ]),
+  // On the concourse: a stairwell at each side; on one half a clock, a kiosk and two benches, on the other the departure board and three posts.
+  ...bothSides((y0, y1) => zb(142, 178, y0, y1, 16, 25, 'stairs'))(134, 156),
+  zb(156, 164, 51, 69, 16, 78, 'clock'),
+  zb(160, 176, 100, 118, 16, 57, 'kiosk'),
+  zb(181, 199, 106, 126, 16, 37, 'bench'),
+  zb(184, 202, 70, 90, 16, 37, 'bench'),
+  zb(165, 171, -131, -53, 16, 80, 'sign'),
+  ...[-64, -54, -44].map((y) => zb(191, 197, y - 3, y + 3, 16, 36, 'post')),
+  // The platform roofs: a plate at 97, 3 thick, and a glazed ridge to 115 over each row of columns.
+  ...bothSides((y0, y1) => zb(-107, 107, y0, y1, 97, 100, 'roof', ZH_ROOF))(0.5, 159.5),
+  ...[-80, 80].map((y) => zp(-103, 103, [[y - 17, 100], [y + 17, 100], [y, 115]], 'roof', ZH_ROOF)),
+  // The concourse roofs: a plate, and a ridge across the tracks to 119, in three steps.
+  ...bothSides((y0, y1) => zb(108, 203.5, y0, y1, 97, 100, 'roof', ZH_ROOF))(0.5, 159.5),
+  ...([[125, 188, 100, 106], [135, 178, 106, 113], [146, 166, 113, 119]] as const).flatMap(([x0, x1, z0, z1]) =>
+    bothSides((y0, y1) => zb(x0, x1, y0, y1, z0, z1, 'roof', ZH_ROOF))(5, 155)),
+];
+export const ZURICH_HB_STATION: MultiRoadPart = {
+  id: 'ZH', brand: 'GENERIC', kind: 'multi-road', name: 'Zürich HB station',
+  ports: ZH_TRACKS.map((y, k) => ({ at: { pos: xy(0, y - ZH_FIRST), heading: 8 }, polarity: 'socket' as const, name: `track ${k + 1}'s end` })),
+  roads: [],
+  stubs: ZH_TRACKS.map((_, k) => ({ from: k, lengthMm: ZH_ROAD })),
+  // Its footprint, as a crossing's or a pier's label is: 326 along (tracks, buffers and concourse) by 320 across.
+  sizeLabel: '326×320',
+  decor: ZH_DECOR,
+  dimensions: {
+    status: 'unverified',
+    source: "a printable design's own mesh, read on 2026-11-30",
+    note: 'A terminus 326 by 320 and 149 tall: four tracks 236 long, 92, 68 and 92 apart, each a socket at its end and a buffer at its head; platforms 16 tall between them, a concourse behind the buffers and a facade 12 thick along the street edge, an arched doorway in its middle. Roofs at 97 on eight columns. The furniture is drawn as plain boxes and the concourse roof in steps. Unverified until a printed one is measured.',
+  },
+  slop: ESTIMATED_SLOP, ...PROFILE,
+};
+
+/*
+ * THE EMBARCADERO STATION: two levels. Two tracks on the floor either side
+ * of an island platform, and two more one level up on a deck over them,
+ * beside a raised platform with three shelters. All four are 216 long with
+ * a socket at both ends, so each joins through an adapter or to a peg.
+ *
+ *   seen along the tracks, from their near ends (across in mm from the middle)
+ *
+ *                              clock tower, to 195
+ *        shelters  ___            | |   palms, a kiosk
+ *    __==A==__|platform|__==B==___|_|______      deck, its roads one level up:
+ *   |post          column                 |wall  A at -52, B at 22
+ *   |__==1==__|  platform  |__==2==_______|____  floor roads: 1 at -42, 2 at 42
+ *   -80      -19          19             70  80
+ *
+ * - The front (the first track's side) is open between four posts; the back
+ *   is a wall the deck's whole height.
+ * - The printed deck's rails are 75 above the table. Here its roads are on
+ *   the raised level, as every raised road is, and everything standing on
+ *   the deck keeps its height above the rails.
+ *
+ * READ OFF THE MESH, to the millimetre, but for the two signs on the raised
+ * platform, whose boards are drawn as plain boxes. Not measured on a
+ * printed one, and the deck's height on a printed one is not either.
+ */
+const EM_FIRST = -42;
+const EM_LEN = 216;
+const eb = designBox(EM_FIRST, -EM_LEN / 2);
+/** The deck's underside and its roads' top, and a height of the print's upper part (whose rails are at 75) above them. */
+const EM_DECK = CLEARANCE.riseMm;
+const EM_TOP = EM_DECK + PROFILE.plankThicknessMm;
+const up = (printMm: number) => printMm - 75 + EM_TOP;
+/** A square stack about one middle: the clock tower, widest first. */
+const emTower = (x: number, y: number, steps: readonly (readonly [number, number, number])[]): DecorSlab[] =>
+  steps.map(([size, z0, z1]) => eb(x - size / 2, x + size / 2, y - size / 2, y + size / 2, up(z0), up(z1), 'clock tower'));
+const emPalm = (x0: number, y0: number, topMm: number): DecorSlab[] => [
+  eb(x0 + 6, x0 + 9, y0 + 6, y0 + 9, up(76), up(topMm - 6), 'palm'),
+  eb(x0, x0 + 15, y0, y0 + 15, up(topMm - 6), up(topMm), 'palm'),
+];
+const EM_DECOR: readonly DecorShape[] = [
+  // THE FLOOR LEVEL: the base beside and between the two tracks, and the island platform.
+  eb(-108, 108, -80, -62, 0, 13, 'base'),
+  eb(-108, 108, -22, 22, 0, 12, 'base'),
+  eb(-108, 108, 62, 70, 0, 14, 'base'),
+  eb(-102, 102, -19, 19, 12, 16, 'platform'),
+  // The back wall, and the four posts along the open front.
+  eb(-108, 108, 70, 80, 0, EM_DECK, 'wall'),
+  ...[-102, -34, 34, 102].map((x) => eb(x - 3, x + 3, -78, -72, 13, EM_DECK, 'post')),
+  // Five columns on the platform, three benches, and an escalator climbing in three steps.
+  ...[-80, -40, 0, 40, 80].map((x) => eb(x - 4, x + 4, -4, 4, 16, EM_DECK, 'column')),
+  ...[-60, -20, 20].map((x) => eb(x - 7, x + 7, -2, 2, 16, 21, 'bench')),
+  ...([[44, 52, 31], [52, 60, 40], [60, 66, 47]] as const).map(([x0, x1, top]) => eb(x0, x1, -8, 8, 16, top, 'escalator')),
+  // THE DECK: its slab between and beside the two raised tracks, whose own planks complete it.
+  eb(-108, 108, -80.8, -72, EM_DECK, EM_TOP, 'deck'),
+  eb(-108, 108, -32, 2, EM_DECK, EM_TOP, 'deck'),
+  eb(-108, 108, 42, 80, EM_DECK, EM_TOP, 'deck'),
+  // The raised platform between the tracks, a step down at each end, and the plaza along the back.
+  eb(-92, 92, -29, -5, EM_TOP, up(79), 'platform'),
+  eb(-96, -92, -29, -5, EM_TOP, up(77), 'platform'),
+  eb(92, 96, -29, -5, EM_TOP, up(77), 'platform'),
+  eb(-108, 108, 45, 80, EM_TOP, up(76.2), 'plaza'),
+  // Three shelters: a roof 4 thick on a back panel.
+  ...[-50, 0, 50].flatMap((x) => [
+    eb(x - 16, x + 16, -27, -8, up(101), up(105), 'shelter'),
+    eb(x - 14, x + 14, -20, -18, up(79), up(101), 'shelter'),
+  ]),
+  // Two signs on the platform: one on a post at its near end, one a long board behind two shelters.
+  eb(-86, -68, -19, -17, up(100), up(115), 'sign'),
+  eb(-84, -81, -19, -17, up(79), up(100), 'sign'),
+  eb(21, 77, -19, -17, up(105), up(115), 'sign'),
+  // On the plaza: a kiosk, a pylon, five palms and the clock tower.
+  eb(24, 56, 52, 71, up(76.2), up(92.2), 'kiosk'),
+  eb(61, 66, 59, 64, up(76.2), up(106.2), 'sign'),
+  ...emPalm(-57, 48, 102.8), ...emPalm(-52, 64, 98.8), ...emPalm(-22, 48, 102.8), ...emPalm(73, 48, 102.8), ...emPalm(89, 64, 98.8),
+  ...emTower(-80, 62, [[30, 76.2, 78], [26, 78, 86], [20, 86, 148], [24, 148, 163], [16, 163, 178], [13, 178, 183], [7, 183, 188], [2, 188, 196.7]]),
+];
+const EM_ROADS = [
+  { across: -42, raised: false, name: 'first floor track' },
+  { across: 42, raised: false, name: 'second floor track' },
+  { across: -52, raised: true, name: 'first raised track' },
+  { across: 22, raised: true, name: 'second raised track' },
+] as const;
+export const EMBARCADERO_STATION: MultiRoadPart = {
+  id: 'EM', brand: 'GENERIC', kind: 'multi-road', name: 'Embarcadero station',
+  ports: EM_ROADS.flatMap((r) => [
+    { at: { pos: xy(0, r.across - EM_FIRST), heading: 8 }, polarity: 'socket' as const, name: `${r.name}'s near end`, ...(r.raised ? { level: 1 as const } : {}) },
+    { at: { pos: xy(EM_LEN, r.across - EM_FIRST), heading: 0 }, polarity: 'socket' as const, name: `${r.name}'s far end`, ...(r.raised ? { level: 1 as const } : {}) },
+  ]),
+  roads: EM_ROADS.map((_, k) => ({ from: 2 * k, to: 2 * k + 1, shape: { kind: 'straight' as const, lengthMm: EM_LEN } })),
+  // Its footprint: 216 along by 161 across.
+  sizeLabel: '216×161',
+  // The floor tracks run under the deck: a train on them is checked against it, as under plain raised track.
+  deckClearanceMm: EM_DECK,
+  decor: EM_DECOR,
+  dimensions: {
+    status: 'unverified',
+    source: "a printable design's own mesh, read on 2026-11-30",
+    note: 'Two levels, 216 by 161: two floor tracks 84 apart either side of an island platform, and two raised tracks 74 apart on a deck over them, 10 and 20 off the floor tracks; all four 216 long, a socket at both ends. Open between four posts on the first track\'s side, a wall on the other; on the deck a platform with three shelters, a plaza and a clock tower. The printed deck\'s rails are 75 off the table; here they are on the raised level. Unverified until a printed one is measured.',
+  },
+  slop: ESTIMATED_SLOP, ...PROFILE,
+};
+
 export const CRANE_SEEDS: readonly MultiRoadPart[] = [CARGO_CRANE];
+/** Stations of several tracks in one piece: a terminus, and one on two levels. */
+export const STATION_SEEDS: readonly MultiRoadPart[] = [ZURICH_HB_STATION, EMBARCADERO_STATION];
 /** Straights with their own decoration that work like no standard part. */
 export const TRACK_DECOR_SEEDS: readonly StraightPart[] = [ACTION_TUNNEL_STATION, DOUBLE_ARCH_BRIDGE, GSTAAD_STATION, LAUSANNE_STATION];

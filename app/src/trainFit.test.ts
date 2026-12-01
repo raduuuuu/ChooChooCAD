@@ -59,6 +59,20 @@ describe('the train sentences', () => {
   });
 });
 
+describe('the deck of a two-level station, in the verdict line', () => {
+  /*
+   * MUTATION PROOF, run: the helper (and App.tsx, which it mirrors) leaving
+   * `deckNotesOf` out of the notes: `expected [] to include 'X Your 55mm
+   * train may not pass under …'`.
+   */
+  it('says whether the train passes under it, once, with its opening', () => {
+    const station: Graph = { pieces: [{ pieceId: 'p', partId: 'EM', turn: 'left' }], welds: [] };
+    expect(trainSentences(station)).toContain(
+      `X Your ${CLEARANCE.trainMm}mm train may not pass under the deck of the Embarcadero station (piece 1): ${Math.round(CLEARANCE.riseMm)}mm opening. The opening is an estimate.`,
+    );
+  });
+});
+
 describe('openings, on real layouts', () => {
   const found = (graph: Graph) => {
     const placement = placeAll(graph, ports);

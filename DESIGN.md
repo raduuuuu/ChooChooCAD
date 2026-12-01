@@ -204,6 +204,17 @@ nothing else uses:
   tapering from its low end to its high end; floor track casts none. Depth,
   not hue, because colour is spent on verdicts. Where raised track crosses
   floor track, a gap in the floor plank (the bridge casing) says it too.
+  A raised free end's dot casts the same shadow, thrown the same way and
+  shorter so it stays joined to its dot (design review 2026-12-01, D3): on
+  a station with ends on two levels a floor end and a raised end sit 10mm
+  apart, and without it the two dots read as one. Such a station's ends
+  also say "on the floor" or "raised" in their names (D1); a ramp's two
+  ends do not.
+  Every end's shadow lies under every end's dot, so no dot is ever covered;
+  the dot of an end beside it can hide the shadow, at about a third of the
+  ways such a station can be turned, and then the raised end is told by
+  lying on top and by its name (second design review 2026-12-01, D6). A
+  shadow dims with its end when that end can't be joined (D5).
 - **Solid ink cars lying ALONG the track, each with a paper edge, are the
   train** of a run (rule 8): an engine, told by its chimney (the one paper
   disc), and two wagons behind it (owner, 2026-11-15). They are the only

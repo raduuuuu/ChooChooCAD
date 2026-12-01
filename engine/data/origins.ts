@@ -56,6 +56,8 @@ export const PART_ORIGINS: Readonly<Record<string, PartOrigin>> = {
   HB: MW('1124746', 'hubi'),
   GS: MW('3655001', 'Radu'),
   LS: MW('3652791', 'Radu'),
+  ZH: MW('3718181', 'Radu'),
+  EM: MW('3718261', 'Radu'),
 };
 
 /** The model page's address. */

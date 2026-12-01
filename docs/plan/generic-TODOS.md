@@ -407,6 +407,209 @@ rather than new computation.
 **Depends on:** W10 suspectJoints population (core), K1 per-joint usage report
 (core), K5 save/load for reproducing a reported layout (core)
 
+## P2 — Track laid along other track from one shared end is not reported (filed by /plan-eng-review, 2026-11-30)
+
+**What:** `overlap.ts` exempts any two pieces with ends on one spot from the
+shared-wood check, on the ground that the end check reports that spot. The end
+check excuses a single shared free spot. So a piece laid along another from one
+shared end lies on it and neither check says so. Exempt a shared spot only when
+the two ends face each other (a joint about to be made), not when they point
+the same way.
+
+**Why:** A false pass: two straights anchored at the same spot and heading give
+no overlap and no clash, while the same straight moved 20mm in is reported.
+Older than the stations, which add more ends where it can happen (a straight
+laid along a terminus track from its end).
+
+**Pros:** Closes a gap in a check every layout relies on.
+
+**Cons:** Changes results for layouts with no station in them, so it wants its
+own version and its own tests, and a look at shared links that might now read
+differently.
+
+**Context:** Found by the code review of the two stations and deferred by the
+owner (eng review decision D6, 2026-11-30) to its own pull request. Start at the
+`exempt` set in `planksSharingArea`.
+
+**Effort:** human ~1 day / CC ~30 min
+**Priority:** P2
+**Depends on:** nothing
+
+## P3 — Raised track through the Zürich hall is accepted, and a train on it is not stopped (filed by /plan-eng-review, 2026-11-30)
+
+**What:** The terminus's roof plates are at 97mm and are `solid: false`, so
+raised track (rails at 73mm) can be laid through the hall with no clash, and
+nothing stops a train on it though it would reach 128mm.
+
+**Why:** A false pass, on a layout few will build.
+
+**Pros:** The planner would stop saying nothing about a line no train can use.
+
+**Cons:** Either fix is a new mechanism. One flag, `solid`, decides both what
+collides and what is drawn on the plan (`render.ts` `drawnFlat`), so making the
+roof solid would draw it over the tracks: a clash needs decoration that
+collides and is not drawn on the plan. The exact answer is an opening over
+raised track (the wood fits by 24mm, only the train does not), and openings
+cover floor track only today.
+
+**Context:** The owner first chose a clash and then, on learning it was not a
+data change, chose to leave it and record it (eng review decisions D5 and D11,
+2026-11-30). `engine/test/multiTrackStations.test.ts` pins today's behaviour.
+
+**Effort:** human ~1 day / CC ~40 min
+**Priority:** P3
+**Depends on:** nothing
+
+## P2 — A station that stands on the floor is accepted one level up (filed by /code-review, 2026-11-30)
+
+**What:** A track piece whose decoration starts at 0mm (the Zürich terminus,
+the Gstaad station) joined to raised track is placed one level up, platforms
+and facade floating, and no check says so. Refuse or flag a piece whose
+decoration starts at the floor when its frame is off the floor.
+
+**Why:** A false pass: a ramp, then the terminus on its high end, gives no
+level fault and no overlap, and a run reports "A train runs to the buffer".
+The two-level station is caught by the third-level check; these are not.
+
+**Pros:** The planner stops accepting a building in mid-air.
+
+**Cons:** A new check for every decorated straight, and a decision on what the
+verdict says and which piece it names.
+
+**Context:** Older than the two stations of 1.9.0 (the Gstaad station does the
+same); the owner chose to record it, not fix it, in that change. Start at
+`findLevelFaults` in `frames.ts`.
+
+**Effort:** human ~1 day / CC ~30 min
+**Priority:** P2
+**Depends on:** nothing
+
+## P2 — A train under raised track stops at the middle of the shared wood, not where it first goes under (filed by /code-review, 2026-11-30)
+
+**What:** `firstBlock` in `route.ts` stops a train at the crossing's place:
+the middle of the wood two pieces share. When floor track lies under raised
+track for its whole length, the train runs half-way under before it stops.
+Stop at the first point along the leg that is under the other piece's plank.
+
+**Why:** The run draws the train under wood it does not fit under. Raised
+track on the Embarcadero's first raised end lies 10mm to the side of floor
+track on its first floor end, so with that station this is the usual case: a
+144mm straight is under raised wood from 0mm and the train stops at 70mm.
+
+**Pros:** The train stops where a real one would.
+
+**Cons:** Changes where every blocked run stops, for bridges and plain raised
+track alike, so every pinned stopping distance moves.
+
+**Context:** Older than 1.9.0; the owner chose to record it in that change. The
+crossing keeps the middle of each piece of shared wood (`PlankOverlap.places`),
+not its outline, so this needs the outline or a test of the leg against the
+other piece's planks.
+
+**Effort:** human ~1 day / CC ~40 min
+**Priority:** P2
+**Depends on:** nothing
+
+## P3 — A bridge that reaches a third level is called a ramp (filed by /code-review, 2026-11-30)
+
+**What:** An up-and-over bridge laid on raised track is reported as "1 ramp
+would lift track to a third level" with "Turn that ramp round or remove it."
+Turning a bridge round changes nothing. Carry what the piece is on the
+third-level record (ramp, station, bridge) and word the count and the action
+from it.
+
+**Why:** The advice is wrong for the piece at fault. Since 1.9.0 a station
+with several tracks is named and advised correctly; a bridge is not.
+
+**Pros:** The verdict names the piece and says something that works.
+
+**Cons:** New wording for layouts with no station, and a third word and
+action to keep beside the two there are.
+
+**Context:** `frames.ts` sets `station` only where a climbing end is read;
+the up-and-over branch pushes no kind. The owner chose twice to leave this
+out of the station change. The same holds for a two-ended raised station
+(the elevated station, the riser, the tunnel with overpass) laid on raised
+track: `station` is set only for a piece with more than two ends, so those
+are called ramps too. One change should cover both.
+
+**Effort:** human ~3h / CC ~15 min
+**Priority:** P3
+**Depends on:** nothing
+
+## P2 — The editor's verdict leaves out the train's clearance under bridges, tunnels and decks (found in the browser, 2026-12-01)
+
+**What:** The editor's verdict line (`verdictBlock` in `app/src/App.tsx`) is
+given the view and the trust lines only. The shared link's page and build mode
+also pass `bridgeNotes`, `supportNote` and `buildings`. So in the editor a
+bridge, a tunnel or the Embarcadero's deck never says whether the train
+passes ("Your 55mm train may not pass under ..."), the supports note is the
+general one, and a building in the way is not named. Pass the same three.
+
+**Why:** The same layout says more on its shared page than where it is
+built. Someone laying floor track through the two-level station learns the
+train does not pass only by running a train or opening the link.
+
+**Pros:** One verdict, wherever it is read. Three props.
+
+**Cons:** It changes what the editor says for every layout with a bridge or
+a tunnel, on the phone's short verdict too (a passing fit folds there, a
+failing one never does), so the phone layout wants a look.
+
+**Context:** The same on `main` before 1.9.0. Seen while checking the two
+stations in the browser; the owner chose to record it and make it its own
+change.
+
+**Effort:** human ~2h / CC ~15 min
+**Priority:** P2
+**Depends on:** nothing
+
+## P3 — A layout page understates the floor a layout with the terminus takes (filed by /code-review, 2026-12-01)
+
+**What:** `floorCmOf` in `app/src/pages/layoutPage.ts` measures track
+segments only. The app's own size (`App.tsx`, `trackExtent` with the bodies)
+also counts buildings. Pass the bodies here as the app does.
+
+**Why:** The Zürich terminus's concourse and facade run 90mm past its
+buffers. A medium straight joined to it reads 38 by 30 cm on a layout page
+and 47 by 32 cm in the app.
+
+**Pros:** One figure for one layout. A small change.
+
+**Cons:** Every layout page with a building may change its figure, so the
+pinned pages want a look.
+
+**Context:** The page code is older than 1.9.0; the terminus makes it show.
+No built-in layout page holds the terminus today.
+
+**Effort:** human ~1h / CC ~10 min
+**Priority:** P3
+**Depends on:** nothing
+
+## P3 — A run from a selected station can still miss it (filed by /code-review, 2026-12-01)
+
+**What:** With a station selected, `startOf` in `app/src/playback.ts` starts
+on the first piece joined to it. Two cases go wrong. The Embarcadero with a
+straight on a floor end (joined first) and one on a raised end: the run
+starts on the floor straight and stops at the deck at once, though the raised
+straight would cross it. A terminus on a switch's branch: the run enters the
+switch by an end with a road to the joint, then takes the main road and
+never reaches the station. Prefer a neighbour on a raised or through end, and
+for a switch an end whose main road leads to the station.
+
+**Why:** The run is about the piece chosen; in these two cases it is not.
+
+**Pros:** Selecting a station and running a train always shows that station.
+
+**Cons:** More rules in a function that has grown three times in one change.
+
+**Context:** Found by the seventh review of the station change and recorded
+by the owner's choice.
+
+**Effort:** human ~3h / CC ~15 min
+**Priority:** P3
+**Depends on:** nothing
+
 ## P2 — A third layer (bridge over a bridge)
 
 **What:** Widen the per-placement `elevated` boolean back to an integer layer

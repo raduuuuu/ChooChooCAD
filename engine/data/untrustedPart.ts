@@ -320,6 +320,7 @@ const BUILT_IN_ONLY = {
   deck: 'a raised deck is built-in only (OV2)',
   deckClearanceMm: 'a raised deck is built-in only (OV2)',
   hump: 'an up-and-over road is built-in only (bridges eng D10)',
+  stubs: 'a road that ends inside the piece is built-in only (a terminus station)',
   decoratedFrom: 'a decorated piece is sent as its spec, with "base" (deriveDecorated)',
   decorBody: "derived from decor, never written by hand (eng D4): leave it out",
 } as const;

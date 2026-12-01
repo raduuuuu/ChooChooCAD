@@ -74,6 +74,20 @@ describe('clickableEndsOf', () => {
     expect(got.map((e) => e.ref.pieceId)).toEqual(['floor', 'raised']);
     expect(got.map((e) => e.order)).toEqual([0, 1]);
   });
+
+  /*
+   * The canvas draws every end of a piece with raised wood of its own (a
+   * two-level station, an up-and-over bridge) in its last pass, floor ends
+   * too. The order a click reads must be that order, or a tie goes to an end
+   * that is not the one on top.
+   * MUTATION PROOF, run: `clickableEndsOf` ordering by level alone (`last`
+   * as `(p.level ?? 0) >= 1`): `expected [ 'station', 'floor', 'raised' ] to
+   * deeply equal [ 'floor', 'raised', 'station' ]`.
+   */
+  it('a floor end of a piece drawn last comes after the floor ends, among the raised ones, in piece order', () => {
+    const got = clickableEndsOf([port('raised', 1), port('station', 0), port('floor', 0)], new Set(), new Set(['station']));
+    expect(got.map((e) => e.ref.pieceId)).toEqual(['floor', 'raised', 'station']);
+  });
 });
 
 describe('endHitRadiusMm (DR9)', () => {

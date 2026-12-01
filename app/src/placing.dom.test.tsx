@@ -131,4 +131,27 @@ describe('placing a piece', () => {
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('f');
     expect(announced().textContent).not.toMatch(/^Now bends/);
   });
+
+  /*
+   * F ON A PIECE WITH NO F IS ANSWERED, IN THE APP (design review
+   * 2026-12-01, D7). The app says a sentence only once its state has
+   * changed, so a reducer that hands back the same state is silent here
+   * however right `describeAction` is: this is pinned through the app, on
+   * open floor and at an end of track already down.
+   * MUTATION PROOF, run: editorReducer.ts handing back the same state
+   * (`return { ...state }` as `return state`): `expected 'Placing Zürich HB
+   * station. Press R to…' to be 'This piece can\'t be turned over.'`.
+   */
+  it('F on a station being placed says it cannot be turned over, free and at an end', async () => {
+    const user = mount();
+    await user.click(button(/^Add Zürich HB station/));
+    await user.keyboard('f');
+    expect(announced().textContent).toBe('This piece can\'t be turned over.');
+    await user.keyboard('{Escape}');
+
+    await user.dblClick(button(/^Add Medium straight\. Measured\.$/));
+    await user.click(button(/^Add Embarcadero station/));
+    await user.keyboard('f');
+    expect(announced().textContent).toBe('This piece can\'t be turned over.');
+  });
 });

@@ -30,7 +30,7 @@ import { BUILT_IN, isStructure, makeResolver } from '../../../engine/data/librar
 import { isMeasured } from '../../../engine/data/measured.js';
 import { originOf, originUrl, type PartOrigin } from '../../../engine/data/origins.js';
 import { TOLERANCE_MM } from '../../../engine/data/photoReadings.js';
-import { SYSTEM_NAME, centrelineRadiusMm, isUnverified, shortCode, type Part, type RoadShape } from '../../../engine/src/parts/schema.js';
+import { SYSTEM_NAME, centrelineRadiusMm, hasRaisedEnd, isUnverified, shortCode, type Part, type RoadShape } from '../../../engine/src/parts/schema.js';
 import { esc, shell, SITE, SIZES_PATH, TICK } from './shell.js';
 import { WHY_PATH } from './whyPage.js';
 
@@ -41,8 +41,8 @@ export { SIZES_PATH };
  * works it out again and fails when a row has changed, so the date a reader
  * sees is never older than the figures (design review D10). Raise both together.
  */
-export const SIZES_CHANGED = '2026-11-24';
-export const SIZES_DIGEST = '7cde3acf2797149d';
+export const SIZES_CHANGED = '2026-12-01';
+export const SIZES_DIGEST = '6f4aff3017448b13';
 export const SIZES_TITLE = 'Wooden train track dimensions: the length, radius and angle of every piece | ChooChooCAD';
 const DESCRIPTION =
   'The size of every wooden toy-train track piece the planner knows, in millimetres: the length of each straight, the radius and angle of each curve, the roads of each switch and crossing, each marked measured, published or unverified.';
@@ -116,7 +116,15 @@ function under(part: Part): Line[] {
 export function sizesOf(part: Part): Line[] {
   const like: Line[] = part.decoratedFrom === undefined ? [] : [[`works like ${shortCode(resolve(part.decoratedFrom))}, ${resolve(part.decoratedFrom).name}`]];
   if (part.kind === 'curve') return [[mm(centrelineRadiusMm(part)), ' radius, ', degrees(part.arcSteps)], ...like];
-  if (part.kind === 'multi-road') return [...counted(part.roads.map((r) => roadLine(r.shape, part.plankWidthMm))), ...like];
+  if (part.kind === 'multi-road') {
+    // A two-level station's roads are said level by level; a terminus's roads each end at a buffer.
+    const raised = (end: number) => part.ports[end]?.level !== undefined;
+    const roads = (up: boolean, tail: string) =>
+      counted(part.roads.filter((r) => raised(r.from) === up).map((r): Line => (tail ? [...roadLine(r.shape, part.plankWidthMm), tail] : roadLine(r.shape, part.plankWidthMm))));
+    const stubs = counted((part.stubs ?? []).map((st): Line => [mm(st.lengthMm), ' straight road, ending at a buffer']));
+    const deck: Line[] = part.deckClearanceMm === undefined ? [] : [[mm(part.deckClearanceMm), ` clear over its floor roads${isUnverified(part) ? ' (an estimate)' : ''}`]];
+    return [...roads(false, hasRaisedEnd(part) ? ' on the floor' : ''), ...roads(true, ' one level up'), ...stubs, ...deck, ...like];
+  }
   if (part.kind === 'block') {
     const foot = part.body[0]!;
     return [[mm(foot.lengthMm), ' long, ', mm(foot.widthMm), ' wide']];

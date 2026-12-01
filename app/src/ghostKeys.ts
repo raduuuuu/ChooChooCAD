@@ -13,7 +13,7 @@
 
 import type { PortsOf } from '../../engine/src/graph/frames.js';
 import { levelOf, portsOf, type Graph } from '../../engine/src/graph/model.js';
-import type { Part } from '../../engine/src/parts/schema.js';
+import { hasRaisedEnd, type Part } from '../../engine/src/parts/schema.js';
 import { endName } from './GraphListing.js';
 import { fitOptions, hasFlip, rotateCycle, type PendingPiece } from './layoutModel.js';
 
@@ -94,7 +94,9 @@ export function afterKey(kind: 'rotateGhost' | 'flipGhost', part: Part, ghost: P
     return `Now joins the track by its ${endName(part, ghost.port, ghost.turn)}.${ramp}`;
   }
   if (part.kind === 'curve') return 'Now bends the other way.';
-  if (part.kind === 'multi-road') return part.flip?.after ?? 'It looks the same turned over.';
+  // No `flip` in its data: F does nothing to it. A station (a road ending inside it, or a raised end) is not "the same turned
+  // over" (design review 2026-12-01, D7); a flat crossing or switch with no other hand is, and keeps the sentence it always had.
+  if (part.kind === 'multi-road') return part.flip?.after ?? (part.stubs !== undefined || hasRaisedEnd(part) ? 'This piece can\'t be turned over.' : 'It looks the same turned over.');
   if (part.kind === 'buffer') return 'A buffer stop looks the same turned over.';
   if (part.kind === 'straight' && part.flip) return part.flip.after;
   // F still reaches a plain straight from the keyboard; it reads the same either way up.

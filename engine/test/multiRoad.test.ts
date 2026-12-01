@@ -37,6 +37,8 @@ describe('every road lands exactly on the end it names (D9)', () => {
       'L', 'M', 'O1', 'P1', 'H', 'H1', 'H2', 'I', 'J', 'O', 'P', 'T', 'TJ', 'X', 'EE', 'HP', 'HH', 'F', 'G', 'F1', 'G1',
       // Track with its own decoration (the cargo crane, 2026-11-08).
       'CC',
+      // Stations of several tracks (2026-11-30): a terminus of dead-end roads, and one on two levels.
+      'ZH', 'EM',
       'IKEA-SW', 'IKEA-SW-P', 'IKEA-X145',
       // Decorated pieces come after every plain part (decorated-pieces plan).
       'LC',
@@ -91,13 +93,18 @@ describe('every road lands exactly on the end it names (D9)', () => {
     }
   });
 
+  /*
+   * A dead-end road (a terminus station's) counts: its end is on it.
+   * MUTATION PROOF, run: the Zürich station's fourth stub left out:
+   * `ZH end 3: expected false to be true`.
+   */
   it('end 0 is the entry pose, there are three ends or more, and every end is on a road', () => {
     for (const part of MULTI) {
       expect(equals(part.ports[0]!.at.pos, ZERO), part.id).toBe(true);
       expect(part.ports[0]!.at.heading, part.id).toBe(8);
       expect(part.ports.length, part.id).toBeGreaterThanOrEqual(3);
       for (let i = 0; i < part.ports.length; i++) {
-        expect(part.roads.some((r) => r.from === i || r.to === i), `${part.id} end ${i}`).toBe(true);
+        expect(part.roads.some((r) => r.from === i || r.to === i) || (part.stubs ?? []).some((st) => st.from === i), `${part.id} end ${i}`).toBe(true);
       }
     }
   });

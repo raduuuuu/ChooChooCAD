@@ -159,6 +159,32 @@ describe('every piece once, each onto one already down', () => {
     expect(steps.filter((s) => s.joins.length === 0).map((s) => s.pieceId)).toEqual(['p0', 'f', 'x']);
   });
 
+  /*
+   * MUTATION PROOFS, run:
+   * - assembly.ts `span.set` keeping only a piece's last segment again (the
+   *   `was` terms dropped): `expected [ [ 'f0', 'floor' ], …(3) ] to deeply
+   *   equal [ [ 'f0', 'floor' ], …(3) ]`, the station being 'raised'.
+   * - the flat-on-two-levels rule removed (the loop over `sloped`): the
+   *   same message, the station being 'ramp'.
+   */
+  it('a station with flat roads on two levels is laid with the floor, before the raised track on its deck', () => {
+    // A straight in a floor end, one in the other end of that road, one on a raised end.
+    const pieces: Piece[] = [
+      { pieceId: 'f0', partId: 'A', turn: 'left' }, { pieceId: 'em', partId: 'EM', turn: 'left' },
+      { pieceId: 'f1', partId: 'A', turn: 'left' }, { pieceId: 'up', partId: 'A', turn: 'left' },
+    ];
+    const welds: Weld[] = [
+      { a: { pieceId: 'em', port: 0 }, b: { pieceId: 'f0', port: 1 } },
+      { a: { pieceId: 'em', port: 1 }, b: { pieceId: 'f1', port: 1 } },
+      { a: { pieceId: 'em', port: 4 }, b: { pieceId: 'up', port: 1 } },
+    ];
+    const g: Graph = { pieces, welds, anchors: new Map([['em', at(0, 0, 0)]]) };
+    const steps = order(g);
+    expect(steps.map((s) => [s.pieceId, s.phase])).toEqual([['f0', 'floor'], ['em', 'floor'], ['f1', 'floor'], ['up', 'raised']]);
+    // No step is "the ramps that climb": nothing here is a ramp.
+    expect(steps.some((s) => s.phase === 'ramp')).toBe(false);
+  });
+
   it('an empty layout has no steps', () => {
     expect(ids({ pieces: [], welds: [] })).toEqual([]);
   });

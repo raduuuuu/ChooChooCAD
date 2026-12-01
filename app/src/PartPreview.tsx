@@ -50,16 +50,17 @@ export function PartPreview({ preview }: { readonly preview: Preview | null }) {
           {roofs.map((b, i) => (
             <polygon key={`r${i}`} className="part-preview-body" points={b.points} style={{ fill: `url(#${hatch})` }} />
           ))}
-          {preview.beam && (
+          {(preview.beams ?? []).map((beam, i) => (
             <rect
+              key={`b${i}`}
               className="part-preview-beam"
               x={-2.5}
               y={-4.5}
               width={2.5}
               height={9}
-              transform={`translate(${preview.beam.x}, ${preview.beam.y}) rotate(${preview.beam.deg})`}
+              transform={`translate(${beam.x}, ${beam.y}) rotate(${beam.deg})`}
             />
-          )}
+          ))}
           {preview.chevron && (
             <path
               className="part-preview-chevron"

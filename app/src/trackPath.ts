@@ -609,13 +609,24 @@ export function pickEnd(
 }
 
 /**
- * The free ends a click can reach, in drawing order: floor, then raised, so a
- * later one is drawn on top. `hidden` holds the `pieceId#port` keys of floor
- * ends under raised wood, which the wood covers (eng X1).
+ * Whether an end is drawn in the canvas's last pass: a raised end, or any
+ * end of a piece that has raised wood of its own (`drawnLast`: a two-level
+ * station, an up-and-over bridge), which is drawn there whole. The one rule
+ * for the ends, the joints, the Join button and the order a click reads.
  */
-export function clickableEndsOf(ports: readonly RenderedPort[], hidden: ReadonlySet<string>): ClickableEnd[] {
+export const inLastPass = (level: number | undefined, pieceId: string, drawnLast: ReadonlySet<string>): boolean =>
+  (level ?? 0) >= 1 || drawnLast.has(pieceId);
+
+/**
+ * The free ends a click can reach, in drawing order: the floor pass, then
+ * the last pass (`inLastPass`), so a later one is drawn on top. `hidden`
+ * holds the `pieceId#port` keys of floor ends under raised wood, which the
+ * wood covers (eng X1).
+ */
+export function clickableEndsOf(ports: readonly RenderedPort[], hidden: ReadonlySet<string>, drawnLast: ReadonlySet<string> = new Set()): ClickableEnd[] {
   const free = ports.filter((p) => p.free && !hidden.has(`${p.pieceId}#${p.port}`));
-  return [...free.filter((p) => (p.level ?? 0) < 1), ...free.filter((p) => (p.level ?? 0) >= 1)].map((p, order) => ({
+  const last = (p: RenderedPort) => inLastPass(p.level, p.pieceId, drawnLast);
+  return [...free.filter((p) => !last(p)), ...free.filter(last)].map((p, order) => ({
     ref: { pieceId: p.pieceId, port: p.port },
     x: p.x,
     y: p.y,

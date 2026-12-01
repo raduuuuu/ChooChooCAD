@@ -51,11 +51,12 @@ describe('structures in the library and on the floor', () => {
       'Add Suspension bridge. Road over, track passes under. Unverified size.',
       'Add Harbour arch bridge. Road over, track passes under. Unverified size.',
       'Add Bowstring bridge. Road over, track passes under. Unverified size.',
+      'Add Embarcadero station. Floor roads and raised roads. Unverified size.',
     ]);
-    expect(within(group).getAllByText('Estimated size')).toHaveLength(8);
+    expect(within(group).getAllByText('Estimated size')).toHaveLength(9);
     const trackList = container.querySelector('.palette-parts .palette-row') as HTMLElement;
     // Every structure by name (the Action Tunnel Station is track, and stays there).
-    expect(within(trackList).queryAllByRole('button', { name: /^Add (Elevated station|Riser|Track support|Tunnel with overpass|Stone arch bridge|Suspension bridge|Harbour arch bridge|Bowstring bridge)\./ }).length).toBe(0);
+    expect(within(trackList).queryAllByRole('button', { name: /^Add (Elevated station|Riser|Track support|Tunnel with overpass|Stone arch bridge|Suspension bridge|Harbour arch bridge|Bowstring bridge|Embarcadero station)\./ }).length).toBe(0);
   });
 
   /*
@@ -126,6 +127,28 @@ describe('structures in the library and on the floor', () => {
     expect(
       within(strip).getByText(/Placing this station raises this run of track \(2 pieces\)\. Add a ramp to keep the rest on the floor\./),
     ).toBeTruthy();
+  });
+
+  /*
+   * A station on two levels says the same when it is turned to go on by one
+   * of its raised ends. MUTATION PROOF, run: App.tsx building the sentence
+   * only for a raised deck (`|| hasRaisedEnd(part)` removed): `expected
+   * false to be true`.
+   */
+  it('a two-level station turned to join by a raised end says it will raise that run', async () => {
+    const { user } = mount();
+    await user.dblClick(screen.getByRole('button', { name: /^Add Medium straight\. Measured\.$/ }));
+    await user.dblClick(screen.getByRole('button', { name: /^Add Medium straight\. Measured\.$/ }));
+    await user.click(screen.getByRole('button', { name: /^Add Embarcadero station\./ }));
+    const said = () => screen.getByRole('group', { name: 'Placing a piece' }).textContent ?? '';
+    // By its first end, a floor one, nothing is raised.
+    expect(said()).not.toContain('raises this run');
+    let found = false;
+    for (let k = 0; k < 8 && !found; k++) {
+      await user.keyboard('r');
+      found = /Placing this station raises this run of track \(2 pieces\)\. Add a ramp to keep the rest on the floor\./.test(said());
+    }
+    expect(found).toBe(true);
   });
 
   /*

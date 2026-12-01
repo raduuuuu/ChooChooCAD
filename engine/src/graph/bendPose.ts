@@ -117,5 +117,5 @@ export function bendRender(render: GraphRender, shifts: ReadonlyMap<string, Move
     return { ...p, x, y, h };
   });
   // Bending moves each segment where it is in the list, so the roads' indices still hold (render.ts `roads`).
-  return { segments, ports, bodies, roads: render.roads };
+  return { segments, ports, bodies, roads: render.roads, ...(render.stubs ? { stubs: render.stubs } : {}) };
 }
