@@ -25,6 +25,11 @@ rise of 64; the planner still draws the measured 61.
 Every piece is rendered and checked on each pull request that touches what
 the model is made from: one solid, the size the library holds, and printable
 without supports. The file rides on every release from this one.
+## 1.9.1 (2026-12-01)
+
+Newer versions of six tools the app is built and tested with. Nothing in
+the planner looks or works differently.
+
 ## 1.9.0 (2026-12-01)
 
 Two new pieces, both printable designs with several tracks, and each links
