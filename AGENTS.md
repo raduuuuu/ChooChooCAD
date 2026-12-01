@@ -35,6 +35,13 @@ the design rules are in [DESIGN.md](DESIGN.md); how people contribute is in
   page, the app, the library, a test, the changelog or a pull request does.
   A fourth maker, or a second page, is a new decision by the owner. Never
   put a maker's name where a search engine reads it and a person does not.
+  **Second exception (owner, 2026-11-30):** the listing of the printable
+  model (`models/track.scad`) on a model site may say which makes its track
+  is compatible with, because people there search by a maker's name, and
+  carries the same note that the names are their owners' trademarks. The
+  listing is written on the model site and its text is kept outside this
+  repository. The model file itself, like every other file here, names none:
+  `engine/tools/scad.test.ts` and the checkup both refuse one.
 - Never cite where a figure came from by URL, site name, model id or creator
   name; keep only a generic origin ("published", "a printed reproduction",
   "measured"). **Exception:** a part taken from a printable design may name the

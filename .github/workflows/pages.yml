@@ -97,4 +97,8 @@ jobs:
             exit 0
           fi
           bun engine/tools/version.ts notes > "$RUNNER_TEMP/notes.md"
-          gh release create "v$version" --target "$GITHUB_SHA" --title "v$version" --notes-file "$RUNNER_TEMP/notes.md"
+          # The printable model rides on every release, so each version of it has
+          # a fixed address (owner, 2026-11-30). No file, no release: a release
+          # that silently lacked it would look complete.
+          test -s models/track.scad || { echo "models/track.scad is missing: not publishing a release without it." >&2; exit 1; }
+          gh release create "v$version" --target "$GITHUB_SHA" --title "v$version" --notes-file "$RUNNER_TEMP/notes.md" models/track.scad

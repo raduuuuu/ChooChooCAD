@@ -126,6 +126,15 @@ stations.
 A printed piece reaches the app the same way as any other:
 [send it](#send-a-piece), built and photographed.
 
+The plain track itself can be printed from [`models/track.scad`](models/track.scad).
+That file is generated: change a size in the library, run `bun run scad`, and
+commit the file with the change (a test refuses a stale one). `bun run
+scad:check` renders every piece and runs the print rules on it; the same check
+runs on a pull request that touches what the model is made from. Maintainer
+only: when a release changes the file, upload the new one to the model's
+listing as well; the release carries the file, the listing does not follow by
+itself.
+
 ## Code changes
 
 Pull requests are welcome. Run `bun run test`, `bun run typecheck` and

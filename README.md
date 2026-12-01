@@ -11,6 +11,8 @@ bun run test         # the whole suite, nothing skipped
 bun run typecheck    # strict, must be clean
 bun run build        # the production build, rooted at app/
 bun run calibration  # what your floor measurements change
+bun run scad         # writes models/track.scad, the printable track, from the library
+bun run scad:check   # renders and checks every piece of it (needs OpenSCAD and the FDM check)
 bun try.ts           # one layout from the command line; edit PIECES at the top
 ```
 
@@ -62,6 +64,30 @@ confirmed it. Their sizes come from 3D-print reproductions and say so.
 Every size records where it came from, and the verdict says when an answer
 rests on a size nobody has measured. Pieces checked against a real one carry a
 measured mark.
+
+## Print the track
+
+[`models/track.scad`](models/track.scad) is every plain Generic piece as one
+OpenSCAD file: straights, curves, switches, crossings, buffer stops and ramps,
+a custom straight, curve or ramp of any size, and a small fit coupon to print
+first. Open it in OpenSCAD and choose a piece in the Customizer.
+
+**It is untested on real track.** No piece from it has yet been printed and
+joined to wooden track, and the peg and socket rest partly on sizes nobody has
+measured; the file's first lines say so until that changes. A piece whose
+size in the library is unmeasured says "size not measured" in its name.
+
+The file is written, never edited: `bun run scad` makes it from the same
+library the layout check uses, each piece's shape taken from the planner's own
+drawing of it, and a test fails when the committed file is not the one the
+library writes. `bun run scad:check` then renders every piece and a fixed set
+of custom ones on one pinned OpenSCAD build and checks each is one solid, the
+size the library holds, and passes the print rules of
+[FDM print-ready models](https://github.com/raduuuuu/fdm-print-ready-models).
+It needs that project checked out at tag v0.3.0 and named in `FDM_CHECK_DIR`,
+and [uv](https://docs.astral.sh/uv/); `bun run scad:check --fetch` downloads
+the OpenSCAD build itself. The ramps print with one recorded exception to
+those rules, their sloping top (`models/exceptions/`).
 
 ## How the check works
 

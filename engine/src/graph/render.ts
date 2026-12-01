@@ -18,7 +18,7 @@
 
 import { add, scale, toXY, zetaPow } from '../geom/cyclotomic.js';
 import type { FPose, Segment } from '../geom/fk.js';
-import { portFrame, type Placement, type PortsOf } from './frames.js';
+import { placeAll, portFrame, type Placement, type PortsOf } from './frames.js';
 import { levelOf, norm16, portPolarity, roadsOf, type Frame, type Graph } from './model.js';
 import { centrelineRadiusMm, type Hump, type Part, type Polarity } from '../parts/schema.js';
 
@@ -265,6 +265,15 @@ export function renderGraph(
   }
 
   return { segments, ports: rendered, bodies, roads };
+}
+
+/**
+ * A GRAPH PLACED AND RENDERED, in one call: `placeAll`, then `renderGraph`.
+ * A piece drawn alone (a part's own drawing, the printable model's shapes)
+ * is a graph of that one piece; a layout page passes its whole layout.
+ */
+export function renderPlaced(graph: Graph, ports: PortsOf, resolve: (id: string) => Part): GraphRender {
+  return renderGraph(graph, ports, resolve, placeAll(graph, ports));
 }
 
 /**

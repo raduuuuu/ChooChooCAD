@@ -1,0 +1,16 @@
+{
+  "exceptions": [
+    {
+      "kind": "slope_too_shallow",
+      "box": [
+        0,
+        -20,
+        8,
+        216,
+        20,
+        77
+      ],
+      "reason": "A ramp's running surface: the slope is the function. It prints with visible layer steps; finer layers make it smoother."
+    }
+  ]
+}

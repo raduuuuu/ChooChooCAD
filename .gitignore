@@ -25,3 +25,6 @@ app/which-track-fits/
 app/public/sitemap.xml
 # Each layout's picture file, drawn by the same script. The PNGs beside them are committed.
 app/public/layouts/*.svg
+
+# The pinned OpenSCAD that `bun run scad:check --fetch` downloads, and nothing else.
+/.tools/

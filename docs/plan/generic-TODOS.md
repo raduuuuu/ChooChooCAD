@@ -73,6 +73,33 @@ verdict physically true, and no agent can do it.
 entry and the supports entry is in the archive.
 **Effort:** owner, one afternoon. **Depends on:** real track and floor space.
 
+## P1 — The printable model: four readings and five prints (2026-11-30)
+
+**What:** `models/track.scad` makes every plain Generic piece (plan of
+2026-11-30, kept outside the repository). It says "untested" in its first
+lines until both of these are done:
+
+- **Four readings** on the long straight D: P1 to P4 on the calibration sheet
+  (`docs/calibration-sheet.html`, "The peg and the socket"). The peg's head and
+  the socket's hole have no reading; the published neck and head put the tip
+  18.5 from the end face and the first reading says 17. They go into
+  `engine/data/connector.ts` by pull request.
+- **Five prints, each joined to real track:** the fit coupon, the medium
+  straight, one curve, one switch, one ramp. A train over the switch on each
+  road and up the ramp. Note whether the ramp's top stands above a real raised
+  piece: it prints at the published 64 rise and the planner uses the measured
+  61. A kind that fails is left out when the model is posted.
+
+**Then:** the untested lines come off (`scadText(pieces, false)` in
+`engine/tools/scad.ts`), a draft upload tries the three slowest pieces in the
+model site's own customizer, and the model is posted (AGENTS.md, "Names and
+sources", says what its listing may name). `MODEL_URL` in
+`engine/data/printSet.ts` is set once it has an address.
+**Why:** a green `bun run scad:check` proves a piece renders, is the library's
+size and prints without supports. It does not prove it fits.
+**Effort:** owner, about an hour with a ruler plus the printing.
+**Depends on:** real track and a printer.
+
 ## P2 — The ramp measures 225mm on the floor, not 216 (filed by /plan-eng-review 2026-10-30)
 
 **What:** Re-measure the ramp N's run flat on the floor, end face to end face. If
@@ -231,6 +258,35 @@ the explanation.
 
 **Effort:** human M / CC S. **Priority:** P2.
 **Depends on:** the site registered with the search consoles, and one reading.
+
+## P2 — After the printable model is posted (accepted 2026-11-30, not yet built)
+
+In this order, each its own pull request, none before the model has an
+address (`MODEL_URL`):
+
+- **A "Print a piece" page** listing exactly `printSet()`'s pieces with their
+  marks, linked from the sizes page; a tap on its link counted. A design check
+  first (static pages do not inherit DESIGN.md).
+- **The planner names the straight to print:** when Finish the loop answers
+  `none` for one flat gap and a straight of that length passes the same
+  checks, it says the length and the two ends and links the model. Never on
+  `out of work` or `refused`. A design review first: it sits in the verdict
+  area.
+
+## P3 — The printable model: left out on purpose (2026-11-30)
+
+- **Structures and decorated pieces.** The library holds them as boxes and
+  drawings, not as solids, and two are private.
+- **The small-peg and look-alike systems.** No track here to try a fit against.
+- **A customizer on this site that opens with the length filled in.** Wait
+  for the count of taps on the print links: build it if people follow them
+  and retyping is the snag.
+- **The planner's rise (61) against the model's ramp (64).** Changing the
+  planner's figure moves the levels of twelve decorated pieces. Decide after
+  the printed ramp has stood next to a real raised piece.
+- **The 2021 OpenSCAD release.** The check runs one pinned 2026 build; the
+  file uses nothing newer than 2019 on purpose, but no machine proves it on
+  the older release.
 
 ## P2 — Layouts from your box (deferred 2026-11-26)
 

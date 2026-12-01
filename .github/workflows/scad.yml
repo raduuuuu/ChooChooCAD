@@ -1,0 +1,75 @@
+name: Model
+
+# THE PRINTABLE MODEL, RENDERED AND CHECKED (engine/tools/scadCheck.ts; plan
+# 2026-11-30). Its own workflow, not a job in ci.yml: ci.yml is the deploy's
+# gate, and a render that needs two downloads must never hold a deploy.
+#
+# RUNS ON EVERY PULL REQUEST AND ALWAYS REPORTS, so it can be a required
+# check. A workflow filtered by `paths:` reports nothing on a pull request
+# outside those paths, and a required check that never reports blocks the
+# merge. So the filter is a step here: when nothing the model is made from
+# changed, the render steps are skipped and the job passes.
+on:
+  pull_request:
+
+concurrency:
+  group: scad-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  scad:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # What the model is written from. A change anywhere else cannot change a
+      # rendered piece. Compared tree against tree with the branch it merges
+      # into: a base that has moved on only makes this run when it need not.
+      - name: Did anything the model is made from change?
+        id: changed
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          if git diff --name-only FETCH_HEAD HEAD -- models engine/data engine/src/graph engine/src/parts 'engine/tools/scad*' .github/workflows/scad.yml | grep -q .; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Nothing the model is made from changed: not rendering."
+          fi
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: steps.changed.outputs.run == 'true'
+        with:
+          bun-version: 1.3.14
+
+      - name: Install
+        if: steps.changed.outputs.run == 'true'
+        run: bun install --frozen-lockfile
+
+      # The FDM print check, at the commit scadCheck.ts names (tag v0.3.0), run
+      # through uv with its own pinned packages.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.changed.outputs.run == 'true'
+        with:
+          repository: raduuuuu/fdm-print-ready-models
+          ref: b19a0e39426dbf5422d60f2b85e95f208e29cf6c
+          path: .tools/fdm
+          persist-credentials: false
+
+      - name: uv
+        if: steps.changed.outputs.run == 'true'
+        run: pipx install uv==0.12.19
+
+      # --fetch downloads the pinned OpenSCAD build and refuses any other file
+      # (address and checksum in scadCheck.ts). A missing tool is exit 2, a
+      # failed piece exit 1: neither is ever a skip.
+      - name: Render and check every piece
+        if: steps.changed.outputs.run == 'true'
+        env:
+          FDM_CHECK_DIR: ${{ github.workspace }}/.tools/fdm
+        run: bun run scad:check --fetch
