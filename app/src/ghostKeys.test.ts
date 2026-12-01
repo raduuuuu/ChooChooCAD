@@ -159,14 +159,18 @@ describe('after a press, the result is said', () => {
    *   app and `describeAction` both read as "nothing happened": `expected
    *   [ null, null, null, null ] to deeply equal [ …(4) ]`.
    * - ghostKeys.ts saying the old sentence for a multi-road piece with no
-   *   flip (`'It looks the same turned over.'`): `expected [ …(4) ] to
-   *   deeply equal [ …(4) ]`, the first two of the four differing.
+   *   flip (`'It looks the same turned over.'`): `expected [ …(5) ] to
+   *   deeply equal [ …(5) ]`, the first two of the five differing.
+   * - ghostKeys.ts saying the station's sentence for every multi-road
+   *   piece with no flip (the `stubs`/raised-end test dropped): the same
+   *   message, the third of the five differing (a flat crossing).
    */
   it('F on the preview of a piece with no F is answered with a true sentence', () => {
     const said = (partId: string) => press(picked(null, partId).state, 'flipGhost');
-    expect([said('EM'), said('ZH'), said('A'), said('R')]).toEqual([
+    expect([said('EM'), said('ZH'), said('H'), said('A'), said('R')]).toEqual([
       'This piece can\'t be turned over.',
       'This piece can\'t be turned over.',
+      'It looks the same turned over.',
       'A straight looks the same turned over.',
       'A buffer stop looks the same turned over.',
     ]);
