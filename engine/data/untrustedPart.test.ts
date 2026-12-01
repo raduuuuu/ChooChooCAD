@@ -36,10 +36,31 @@ describe('the bounds fit every piece the library already holds', () => {
    */
   it('every built-in piece but a structure, sent as a submission, is accepted', () => {
     for (const p of BUILT_IN) {
-      if (isStructure(p) || p.decoratedFrom !== undefined) continue;
+      // Nor a terminus: its dead-end roads are built-in only, like a structure's deck (schema.ts `Stub`).
+      if (isStructure(p) || p.decoratedFrom !== undefined || (p.kind === 'multi-road' && p.stubs !== undefined)) continue;
       expect(reasons(asSubmission(p, `${p.brand}-NEW${p.id.replace(/-/g, '')}`)), p.id).toEqual([]);
     }
     for (const seed of DECORATED_SEEDS) expect(reasons(specAs(`N${seed.id}`, seed)), seed.id).toEqual([]);
+  });
+});
+
+describe('what only a built-in station may carry', () => {
+  /*
+   * MUTATION PROOFS, run:
+   * - `stubs` taken out of BUILT_IN_ONLY: `expected [ Array(1) ] to deeply
+   *   equal [ Array(1) ]`, the reason being the unknown-field one.
+   * - `level` allowed on an end (added to PORT's optional fields as
+   *   `literal(1)`): `expected [] to deeply equal [ Array(1) ]`.
+   * - `deckClearanceMm` taken out of BUILT_IN_ONLY: the same message as
+   *   the first.
+   */
+  it('a sent piece with a dead-end road, a raised end or its own deck is refused, each for its reason', () => {
+    const sent = (more: object) => ({ ...asSubmission(builtIn('L'), 'L9'), ...more });
+    expect(reasons(sent({ stubs: [{ from: 0, lengthMm: 100 }] }))).toEqual(['stubs: a road that ends inside the piece is built-in only (a terminus station)']);
+    const raised = asSubmission(builtIn('L'), 'L9') as unknown as { ports: Record<string, unknown>[] };
+    raised.ports[1] = { ...raised.ports[1], level: 1 };
+    expect(reasons(raised)).toEqual(['ports[1].level: not a field this piece can have (unknown fields are refused, not dropped)']);
+    expect(reasons(sent({ deckClearanceMm: 61 }))).toEqual(['deckClearanceMm: a raised deck is built-in only (OV2)']);
   });
 });
 

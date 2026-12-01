@@ -5,7 +5,7 @@ What changed in each version of ChooChooCAD, newest first. Every merge to
 its own version; the app shows the one it is running. Which part of the
 number goes up is in [AGENTS.md](AGENTS.md).
 
-## 1.9.0 (2026-11-30)
+## 1.10.0 (2026-12-01)
 
 The plain track can now be printed. [`models/track.scad`](models/track.scad)
 is one OpenSCAD file holding every plain Generic piece: straights, curves,
@@ -25,6 +25,45 @@ rise of 64; the planner still draws the measured 61.
 Every piece is rendered and checked on each pull request that touches what
 the model is made from: one solid, the size the library holds, and printable
 without supports. The file rides on every release from this one.
+## 1.9.0 (2026-12-01)
+
+Two new pieces, both printable designs with several tracks, and each links
+to its model page:
+
+- **Zürich HB station**, a terminus: four tracks side by side run in under
+  a roof and end at buffers, with platforms between them, a concourse and
+  the street facade. Each track is its own end to join. A train you run
+  into it stops in front of the buffer, and the run says so.
+- **Embarcadero station**, on two levels: two tracks on the floor and two
+  more one level up on a deck over them, all four passing through. Raised
+  track joins the upper two directly, and they need no supports of their
+  own.
+
+Every end of both is a socket, so the app asks for an adapter where one
+meets another socket. Their sizes are read off the designs' files, not
+measured on a printed one, so neither carries the measured tick. On the
+Embarcadero the printed deck's rails are 75 mm off the table; the planner
+draws them at its one raised level, like every raised road.
+
+A train run checks the Embarcadero's own deck. On its floor tracks the run
+says whether your train passes under it, as it does under any raised track.
+The page of sizes gives the opening, and so does the verdict on a shared
+layout's page and in build mode. With a 55 mm train and today's figures it
+does not pass.
+
+Four things the stations showed up:
+
+- Raised track laid across several tracks of one piece now stops a train on
+  each of them, not only on the one nearest the middle.
+- Raised track that only lies beside a track, its wood a few millimetres
+  over the track's edge, no longer stops a train on it.
+- Build mode lists a station with tracks on two levels with the floor track,
+  before the raised track that joins its deck.
+- When a station with several tracks is what would reach a third level, the
+  planner says to join it by another end, not to turn a ramp round.
+
+Behind this, a piece with several roads can now have a road that ends
+inside it, and roads on two levels; the page of sizes says both.
 
 ## 1.8.0 (2026-11-26)
 

@@ -109,6 +109,8 @@ export function kindWord(part: Part): string {
   if (part.kind === 'buffer') return 'buffer';
   if (part.kind === 'block') return 'block';
   if (part.kind === 'multi-road') {
+    // A terminus: its roads end inside it, so it has none to be a crossing's.
+    if (part.stubs !== undefined) return 'station';
     if (part.ports.some((p) => p.kind === 'heel')) return 'switch';
     return part.roads.every((r) => r.shape.kind === 'straight') ? 'crossing' : 'double curve';
   }

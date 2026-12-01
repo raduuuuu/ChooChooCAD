@@ -78,8 +78,8 @@ import { PutAsideNotice } from './PutAsideNotice.js';
 import { keepBeforeReplacing } from './putAside.js';
 import { ShareControl } from './ShareControl.js';
 import { rescueCopyLine, saveFailureNotice, type SavedStore } from './saveNotice.js';
-import { bridgeNotesOf, buildingClashSentence, buildingWord, supportNoteOf, tunnelNotesOf, viewOf } from './verdictView.js';
-import { codeOf, shortCode } from '../../engine/src/parts/schema.js';
+import { bridgeNotesOf, buildingClashSentence, buildingWord, deckNotesOf, supportNoteOf, tunnelNotesOf, viewOf } from './verdictView.js';
+import { codeOf, hasRaisedEnd, shortCode } from '../../engine/src/parts/schema.js';
 import type { Turn } from '../../engine/src/parts/schema.js';
 import { CANVAS_SEGMENT_CEILING, TrackCanvas } from './TrackCanvas.js';
 import { AppName } from './AppName.js';
@@ -1145,6 +1145,7 @@ export function App({ link, offerExample = false }: { readonly link?: Graph; rea
     return [
       ...bridgeNotesOf(result.underBridges, (id) => partOf.get(id)!, resolve, numberOf),
       ...tunnelNotesOf(graph.pieces, resolve, numberOf),
+      ...deckNotesOf(graph.pieces, resolve, numberOf),
     ];
   }, [result, graph, pieceNumber, resolve]);
   const supportNote = useMemo(
@@ -1474,7 +1475,8 @@ export function App({ link, offerExample = false }: { readonly link?: Graph; rea
        */
       const rising = part.kind === 'straight' && part.rise !== undefined;
       // A raised deck on supports: a station, a riser, a tunnel with overpass.
-      const raisedDeck = part.kind === 'straight' && part.deck !== undefined;
+      // Or a station on two levels, joined by one of its raised ends.
+      const raisedDeck = (part.kind === 'straight' && part.deck !== undefined) || hasRaisedEnd(part);
       const lift = lifted?.ids.length ?? 0;
       const level: string[] = raisedDeck
         ? lift > 0

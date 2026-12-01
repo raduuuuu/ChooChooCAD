@@ -63,6 +63,8 @@ export function assemblyOrder(graph: Graph, segments: readonly Segment[]): reado
   // The levels each piece's wood spans, read the way `findBridges` reads them.
   const span = new Map<string, readonly [number, number]>();
   const bodyLo = new Map<string, number>();
+  /** Pieces with a slope in them: a ramp, or a bridge that goes up and comes back down. */
+  const sloped = new Set<string>();
   for (const s of segments) {
     if (s.pieceId === undefined) continue;
     const a = s.level ?? 0;
@@ -71,8 +73,18 @@ export function assemblyOrder(graph: Graph, segments: readonly Segment[]): reado
       continue;
     }
     const b = a + (s.rise ?? 0);
-    span.set(s.pieceId, [Math.min(a, b), Math.max(a, b)]);
+    if (b !== a) sloped.add(s.pieceId);
+    // Over ALL of a piece's track, not its last segment: a station's roads can be on two levels.
+    const was = span.get(s.pieceId);
+    span.set(s.pieceId, [Math.min(a, b, was?.[0] ?? Infinity), Math.max(a, b, was?.[1] ?? -Infinity)]);
   }
+  /*
+   * A piece with FLAT roads on two levels (a two-level station) climbs
+   * nothing: it stands on the lower one and is laid with that level's track,
+   * before the raised track that plugs into its deck. Only a slope makes a
+   * piece one of "the ramps that climb".
+   */
+  for (const [id, [l, h]] of span) if (l !== h && !sloped.has(id)) span.set(id, [l, l]);
   // A piece with no track (a pier) stands where its body does.
   for (const [id, l] of bodyLo) if (!span.has(id)) span.set(id, [l, l]);
   const lo = (id: string) => span.get(id)?.[0] ?? 0;

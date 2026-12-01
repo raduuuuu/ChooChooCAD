@@ -28,9 +28,9 @@ import { solveGraph } from '../../engine/src/graph/solve.js';
 import { reduce } from './editorReducer.js';
 import { pieceName } from './GraphListing.js';
 import { EMPTY_GRAPH, ghostFit } from './layoutModel.js';
-import { ACTION_WHEN_BUILDING } from './verdictAction.js';
-import { VerdictLine } from './VerdictLine.js';
-import { buildingClashSentence, viewOf } from './verdictView.js';
+import { ACTION_WHEN_BUILDING, nameInSentence, thirdLevelAction } from './verdictAction.js';
+import { VerdictLine, thirdLevelWord } from './VerdictLine.js';
+import { buildingClashSentence, deckNotesOf, viewOf } from './verdictView.js';
 
 // The retired pier and roofed tunnel stay as fixtures: the only block and the only roof over a floor road.
 const resolve = makeResolver([...BUILT_IN, PIER, TUNNEL]);
@@ -133,3 +133,45 @@ describe('a station placed on floor track (design decision 4)', () => {
     expect(fit.lifted!.ids.map((id) => after.frames.get(id)!.level)).toEqual([1, 1]);
   });
 });
+
+describe('what reaches a third level is named for what it is', () => {
+  /*
+   * MUTATION PROOF, run: `thirdLevelWord` always saying 'ramp': `expected
+   * [ 'ramp', 'ramps', 'ramp', …(2) ] to deeply equal [ 'ramp', 'ramps',
+   * 'station', …(2) ]`.
+   */
+  it('ramps, stations with raised roads, or pieces when both', () => {
+    expect([thirdLevelWord(1, 0), thirdLevelWord(2, 0), thirdLevelWord(1, 1), thirdLevelWord(2, 2), thirdLevelWord(3, 1)]).toEqual(['ramp', 'ramps', 'station', 'stations', 'pieces']);
+  });
+
+  /*
+   * MUTATION PROOF, run: verdictAction.ts `nameInSentence` lower-casing
+   * every name: `expected [ 'embarcadero station', …(2) ] to deeply equal [
+   * 'Embarcadero station', …(2) ]`.
+   * And verdictView.ts `deckNotesOf` saying each road's opening (its `seen`
+   * check dropped): `expected [ { …(4) }, { …(4) } ] to deeply equal [ {
+   * …(4) } ]`.
+   */
+  it('a station named for a place keeps its capital in a sentence; a common name does not', () => {
+    const resolve = makeResolver(BUILT_IN);
+    expect([nameInSentence(resolve('EM')), nameInSentence(resolve('ZH')), nameInSentence(resolve('A'))]).toEqual(['Embarcadero station', 'Zürich HB station', resolve('A').name.toLowerCase()]);
+    expect(deckNotesOf([{ pieceId: 'p', partId: 'EM' }, { pieceId: 'a', partId: 'A' }], resolve, () => 3)).toEqual([
+      { name: 'deck of the Embarcadero station', piece: 3, clearanceMm: 61, estimated: true },
+    ]);
+  });
+
+  /*
+   * MUTATION PROOF, run: verdictAction.ts `thirdLevelAction` always giving
+   * the ramp's sentence: `expected [ …(4) ] to deeply equal [ …(4) ]`, the
+   * last two being the ramp's.
+   */
+  it('and the action names the same piece: turn a ramp round, join a station by another end, or either', () => {
+    expect([thirdLevelAction(1, 0), thirdLevelAction(2, 0), thirdLevelAction(1, 1), thirdLevelAction(3, 1)]).toEqual([
+      'Turn that ramp round or remove it.',
+      'Turn that ramp round or remove it.',
+      'Join that station by another end or remove it.',
+      'Turn the ramp round, join the station by another end, or remove one.',
+    ]);
+  });
+});
+

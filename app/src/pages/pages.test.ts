@@ -710,6 +710,10 @@ describe('layout pages', () => {
     expect(kindWord(resolve('EE'))).toBe('double curve');
     expect(kindWord(resolve('SA'))).toBe('bridge');
     expect(kindWord(resolve('GS'))).toBe('station');
+    // A terminus has no road between two ends; it is a station, not a crossing. Fails when the `stubs` line is removed from `kindWord`: `expected 'crossing' to be 'station'`. Run.
+    expect(kindWord(resolve('ZH'))).toBe('station');
+    // A two-level station is named by its own word. Fails when `EM` is taken out of STRUCTURE_WORDS: `expected 'crossing' to be 'station'`. Run.
+    expect(kindWord(resolve('EM'))).toBe('station');
     expect(kindWord(resolve('S'))).toBe('buffer');
     expect(kindWord(resolve('TT'))).toBe('straight piece');
     const kinds = (slug: string) => every.find((p) => p.slug === slug)!.kinds;
@@ -820,7 +824,28 @@ describe('layout pages', () => {
   });
 
   /*
-   * THE READER CAME FOR ONE NUMBER (design review 2026-11-24, D3, D4, D5, D8,
+   * A STATION'S ROW SAYS WHAT IS UNLIKE ANY OTHER PIECE'S: roads that end at a
+   * buffer, roads on two levels, and the room under its deck. The digest
+   * below fails when a row changes, but it cannot say what a row should read.
+   * Value: protects=the sizes page words for a terminus and a two-level station
+   * Value: fails_when=a level is not said, a buffer road is dropped, or the deck's room loses its figure or its estimate mark
+   * Value: why_new=the rows were held only by a pasted hash; no text was asserted
+   * Value: seam=none
+   * Value: no_claim=the figures themselves, which the station seeds and their tests hold
+   * MUTATION PROOFS, run:
+   * - sizesPage.ts `sizesOf` leaving out the dead-end roads (`...stubs`
+   *   dropped from the returned lines): `expected [] to deeply equal [ Array(1) ]`.
+   * - the raised roads said without their level (`' one level up'` as `''`):
+   *   `expected [ …(3) ] to deeply equal [ …(3) ]`, the second line differing.
+   */
+  it('says a station\'s roads level by level, its buffers and its deck', () => {
+    const said = (id: string) => sizesOf(resolve(id)).map(textOf);
+    expect(said('ZH')).toEqual(['4 × 236 mm straight road, ending at a buffer']);
+    expect(said('EM')).toEqual(['2 × 216 mm straight road on the floor', '2 × 216 mm straight road one level up', '61 mm clear over its floor roads (an estimate)']);
+  });
+
+  /*
+   * THE READER CAME FOR ONE NUMBER (design review of 24 November 2026, D3, D4, D5, D8,
    * D9): the tables come before the explanation, every section can be jumped
    * to, a kind runs shortest first, and a length says what it is measured
    * between.

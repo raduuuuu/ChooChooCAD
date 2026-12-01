@@ -105,3 +105,40 @@ describe('describeAction', () => {
     expect(step(s, { kind: 'breakWeld', a: free, b: free }).said).toBeNull();
   });
 });
+
+describe('where the cursor goes after a piece is placed', () => {
+  /*
+   * A terminus's track ends at a buffer inside it, so no road carries on:
+   * the cursor goes to the station's next track, wherever it was joined.
+   * Pinned through the reducer, which is what decides it in the app.
+   * MUTATION PROOF, run: layoutModel.ts `addPiece` treating a dead-end end
+   * like a two-ended piece's (`joined?.deadEnd ? (joinBy + 1) % portCount :`
+   * removed): `expected [ 1, +0, +0, +0 ] to deeply equal [ 1, 2, 3, +0 ]`.
+   */
+  it('to the next track of a terminus, and round to the first after the last', () => {
+    let s = reduce(START, { kind: 'add', partId: 'A', turn: 'left' }, ports);
+    s = reduce(s, { kind: 'add', partId: 'ZH', turn: 'left' }, ports);
+    const station = s.graph.pieces[1]!.pieceId;
+    expect(s.graph.welds.map((w) => [w.a, w.b].find((r) => r.pieceId === station)!.port)).toEqual([0]);
+    expect(s.cursor).toEqual({ pieceId: station, port: 1 });
+    const one = addPiece(EMPTY_GRAPH, 'A', 'left', 2, null, ports);
+    const joinedBy = (port: number) => addPiece(one.graph, 'ZH', 'left', 4, one.select, ports, { port, turn: 'left' }).select?.port;
+    expect([joinedBy(0), joinedBy(1), joinedBy(2), joinedBy(3)]).toEqual([1, 2, 3, 0]);
+  });
+
+  /*
+   * A terminus put down on its own is joined by none of its tracks, so the
+   * cursor is on its first, not past it on the second.
+   * MUTATION PROOF, run: layoutModel.ts `addPiece` moving on a track whether
+   * or not the piece was joined (`attaching ? (joinBy + 1) % portCount : 0`
+   * as `(joinBy + 1) % portCount`): `expected [ 1, 1 ] to deeply equal [ +0,
+   * +0 ]`.
+   */
+  it('to the first track of a terminus that starts a run', () => {
+    const alone = addPiece(EMPTY_GRAPH, 'ZH', 'left', 4, null, ports).select?.port;
+    const one = addPiece(EMPTY_GRAPH, 'A', 'left', 2, null, ports);
+    // Beside track already down, joined to nothing (no end to go on).
+    const beside = addPiece(one.graph, 'ZH', 'left', 4, null, ports).select?.port;
+    expect([alone, beside]).toEqual([0, 0]);
+  });
+});

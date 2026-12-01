@@ -1316,6 +1316,8 @@
   transition: none;
 }
 .port:hover .port-dot { stroke: var(--ink); }
+/* A raised end's shadow (DESIGN.md rule 11): the raised track's own, never a new colour. */
+.port-shadow { fill: var(--track-shadow); stroke: none; pointer-events: none; }
 /*
  * AN END THE SELECTED ONE CAN'T JOIN (TODO "Offer only polarity-compatible
  * free ends"): two pegs, or the other level. Dimmed, never hidden, so the
@@ -1323,6 +1325,8 @@
  * the dimming is not the only channel. Clicking it still says why.
  */
 .port.is-unjoinable { cursor: not-allowed; opacity: var(--unjoinable-opacity); }
+/* A refused raised end's shadow dims with it: the shadow is drawn before every end, outside its own end's group. */
+.port-shadow-mark.is-unjoinable { opacity: var(--unjoinable-opacity); }
 /*
  * PEG IS FILLED, SOCKET IS HOLLOW. The base `.port-dot` above is already the
  * hollow one, so a socket needs no rule.

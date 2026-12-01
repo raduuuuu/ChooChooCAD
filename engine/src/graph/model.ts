@@ -34,7 +34,7 @@
  */
 
 import { type Cyc, ZERO, add, conj, mulZetaPow, scale, sub, zetaPow } from '../geom/cyclotomic.js';
-import { centrelineRadiusMm, type Part, type Polarity, type RoadShape, type Turn } from '../parts/schema.js';
+import { centrelineRadiusMm, type Part, type Polarity, type RoadShape, type Stub, type Turn } from '../parts/schema.js';
 
 /** A pose in a piece's local frame, or in world space. Both are exact. */
 export interface Frame {
@@ -118,6 +118,12 @@ export interface Port {
    * `addPiece`).
    */
   readonly polarity: Polarity;
+  /**
+   * True when the road from this end stops at a buffer inside the piece (a
+   * terminus station's platform track, schema.ts `Stub`): a train that comes
+   * in here runs to that buffer and goes no further.
+   */
+  readonly deadEnd?: true;
   /**
    * On a multi-road piece, the ends a road joins this one to, in the order
    * the roads are listed. ABSENT on a two-ended part, whose one road joins
@@ -204,9 +210,11 @@ export function portsOf(part: Part, turn: Turn = 'left'): readonly Port[] {
   if (part.kind === 'multi-road') {
     return part.ports.map((e, i) => ({
       kind: e.kind ?? 'end',
-      at: turn === 'right' ? mirrored(e.at) : { pos: e.at.pos, heading: norm16(e.at.heading) },
+      // A raised end keeps its level whichever way up the piece is placed.
+      at: frameOf(turn === 'right' ? conj(e.at.pos) : e.at.pos, norm16(turn === 'right' ? -e.at.heading : e.at.heading), e.level ?? 0),
       polarity: e.polarity,
       along: part.roads.flatMap((r) => (r.from === i ? [r.to] : r.to === i ? [r.from] : [])),
+      ...(part.stubs?.some((st) => st.from === i) ? { deadEnd: true as const } : {}),
     }));
   }
   /*
@@ -236,11 +244,6 @@ export function portsOf(part: Part, turn: Turn = 'left'): readonly Port[] {
     entry,
     { kind: 'end', at: arcEnd(centrelineRadiusMm(part), part.arcSteps, turn), polarity: far },
   ];
-}
-
-/** A local pose reflected across the piece's x axis: the piece the other way up. */
-function mirrored(at: { readonly pos: Cyc; readonly heading: number }): Frame {
-  return { pos: conj(at.pos), heading: norm16(-at.heading) };
 }
 
 /**
@@ -275,6 +278,11 @@ export function roadsOf(part: Part, turn: Turn = 'left'): readonly PlacedRoad[] 
     if (r.shape.kind === 's-bend') return { ...r, shape: { ...r.shape, offsetMm: -r.shape.offsetMm } };
     return r;
   });
+}
+
+/** The dead-end roads of a part (schema.ts `Stub`): none but on a terminus station. The same placed either way up. */
+export function stubsOf(part: Part): readonly Stub[] {
+  return part.kind === 'multi-road' ? (part.stubs ?? []) : [];
 }
 
 /**

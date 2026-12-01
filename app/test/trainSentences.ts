@@ -22,7 +22,7 @@ import { renderGraph } from '../../engine/src/graph/render.js';
 import { solveGraph } from '../../engine/src/graph/solve.js';
 import { addPiece, EMPTY_GRAPH } from '../src/layoutModel.js';
 import { VerdictLine } from '../src/VerdictLine.js';
-import { bridgeNotesOf, supportNoteOf, tunnelNotesOf, viewOf } from '../src/verdictView.js';
+import { bridgeNotesOf, deckNotesOf, supportNoteOf, tunnelNotesOf, viewOf } from '../src/verdictView.js';
 import { corpus } from './verdictCorpus.js';
 
 const resolve = makeResolver(BUILT_IN);
@@ -40,6 +40,7 @@ export function trainSentences(graph: Graph): string[] {
   const bridgeNotes = [
     ...bridgeNotesOf(result.underBridges, (id) => partOf.get(id)!, resolve, numberOf),
     ...tunnelNotesOf(graph.pieces, resolve, numberOf),
+    ...deckNotesOf(graph.pieces, resolve, numberOf),
   ];
   const html = renderToStaticMarkup(
     createElement(VerdictLine, { view: viewOf(result), bridgeNotes, supportNote: supportNoteOf(result.supports, numberOf) }),

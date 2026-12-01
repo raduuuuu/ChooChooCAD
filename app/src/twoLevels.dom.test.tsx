@@ -313,4 +313,44 @@ describe('level faults on the canvas and in the verdict (6A, 8A)', () => {
     );
     expect(document.querySelector('.verdict-action')!.textContent).toBe('Turn that ramp round or remove it.');
   });
+
+  /*
+   * A station with raised roads of its own, joined by a floor end to a
+   * ramp's high end: its deck would be a third level. It is no ramp and has
+   * no round to turn, and the app says so from the layout itself: the count
+   * of stations travels from the solver's result to the sentence and the
+   * action.
+   *
+   * Value: protects=a two-level station that reaches a third level is called
+   * a station in the verdict, and its action says to join it by another end;
+   * fails_when=the stations among the third levels are not counted into the
+   * view, or the sentence or the action stops reading that count;
+   * why_new=structureWords.test.ts pins the word and the action as functions
+   * of two numbers, and the engine pins the flag: nothing joined them;
+   * seam=none; no_claim=the mark's look, or a layout with a ramp and a
+   * station both too high ("pieces")
+   *
+   * MUTATION PROOFS, run:
+   * - verdictView.ts `levelsOf` not counting the stations (its
+   *   `thirdLevelStations` line removed): `expected 'Can’t be built. 1 ramp
+   *   would lift tra…' to match /^Can’t be built\. 1 station would lif…/`.
+   * - VerdictLine.tsx `impossibleAction` giving the ramp's action whatever
+   *   reaches too high (`thirdLevelAction(e.thirdLevelCount, 0)`): `expected
+   *   'Turn that ramp round or remove it.' to be 'Join that station by
+   *   another end or r…'`.
+   */
+  it('a third level reached by a two-level station: it is called a station, and so is what to do', () => {
+    mount(
+      [
+        { id: 'r', part: 'N', x: 0, y: 0, heading: 0 },
+        { id: 'e', part: 'EM', x: 216, y: 0, heading: 0, level: 1 },
+      ],
+      [['r', 1, 'e', 0]],
+    );
+    expect(count('g.third-level-mark')).toBe(1);
+    expect(document.querySelector('.verdict-text')!.textContent).toMatch(
+      /^Can’t be built\. 1 station would lift track to a third level\. Only two levels are supported\./,
+    );
+    expect(document.querySelector('.verdict-action')!.textContent).toBe('Join that station by another end or remove it.');
+  });
 });

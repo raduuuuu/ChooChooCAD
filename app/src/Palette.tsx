@@ -21,7 +21,7 @@ import { isStructure } from '../../engine/data/library.js';
 import { isMeasured } from '../../engine/data/measured.js';
 import { originLabel, originOf, originUrl } from '../../engine/data/origins.js';
 import { brandFit } from '../../engine/data/thirdParty.js';
-import { SYSTEM_NAME, centrelineRadiusMm, isUnverified, shortCode } from '../../engine/src/parts/schema.js';
+import { SYSTEM_NAME, centrelineRadiusMm, hasRaisedEnd, isUnverified, shortCode } from '../../engine/src/parts/schema.js';
 import type { Brand, Part } from '../../engine/src/parts/schema.js';
 import { wouldExceed, type Inventory } from './inventoryModel.js';
 import { MeasuredTick, OriginGlyph, PartPreview } from './PartPreview.js';
@@ -49,7 +49,8 @@ const structureUse = (p: Part): string =>
     ? 'Holds raised track'
     : p.kind === 'straight' && (p.hump !== undefined || p.deckClearanceMm !== undefined)
       ? 'Road over, track passes under'
-      : p.kind === 'straight' && p.deck !== undefined ? 'Raised road' : 'Floor road';
+      : p.kind === 'straight' && p.deck !== undefined ? 'Raised road'
+        : hasRaisedEnd(p) ? 'Floor roads and raised roads' : 'Floor road';
 /** A decorated card's line: the plain piece it behaves as, by code and name (decorated-pieces design 2A). */
 const worksLike = (p: Part, resolve: (id: string) => Part): string | null => {
   if (p.decoratedFrom === undefined) return null;

@@ -115,7 +115,7 @@ address, location data or anything private):
 
 ## Design a piece to print
 
-Some pieces in the app were drawn to be printed at home, the two printed
+Some pieces in the app were drawn to be printed at home, the printed
 stations among them. If you design a track piece or a building to print,
 [FDM print-ready models](https://github.com/raduuuuu/fdm-print-ready-models)
 is a separate, free project that helps: a skill that gives an AI agent the

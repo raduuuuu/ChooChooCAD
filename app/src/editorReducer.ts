@@ -587,6 +587,16 @@ function step(state: EditorState, action: EditorAction, ports: PortsOf, geometry
     case 'flipGhost': {
       const g = state.ghost;
       if (!g) return state;
+      /*
+       * A PIECE WITH NO F KEEPS ITS TURN, free or at an end (review
+       * 2026-12-01). F is not offered for it, but the key still arrives
+       * here, and a printed station is not the same turned over: flipped,
+       * it was placed as its mirror image, a piece nobody can print.
+       * The state comes back as a NEW object, equal in every field: the app
+       * says a sentence only after a state change (App.tsx, the effect on
+       * `editor`), and this key is answered (design review 2026-12-01, D7).
+       */
+      if (action.kind === 'flipGhost' && geometry && !hasFlip(geometry.resolve(g.partId))) return { ...state };
       if (g.at === null) {
         if (action.kind === 'flipGhost') return { ...state, ghost: { ...g, turn: g.turn === 'left' ? 'right' : 'left' } };
         return { ...state, ghost: { ...g, frame: { ...g.frame!, heading: norm16(g.frame!.heading + 1) } } };

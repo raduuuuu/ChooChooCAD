@@ -42,8 +42,8 @@ export interface Preview {
   readonly roads: readonly string[];
   /** Each end, in box pixels. */
   readonly ends: ReadonlyArray<{ readonly x: number; readonly y: number; readonly polarity: Polarity }>;
-  /** A buffer stop's beam: the far end of its body, and the body's angle in degrees, in box pixels. */
-  readonly beam?: { readonly x: number; readonly y: number; readonly deg: number };
+  /** A buffer's beam at the far end of each body or dead-end road, and that body's angle in degrees, in box pixels. Absent when the piece has none. */
+  readonly beams?: readonly { readonly x: number; readonly y: number; readonly deg: number }[];
   /** A ramp's chevron: the middle of the ramp, pointing up the slope, in box pixels. */
   readonly chevron?: { readonly x: number; readonly y: number; readonly deg: number };
   /**
@@ -109,7 +109,7 @@ export function previewOf(part: Part): Preview {
   const deg = (s: Segment, reverse = false) =>
     (Math.atan2(-(s.to.y - s.from.y), s.to.x - s.from.x) * 180) / Math.PI + (reverse ? 180 : 0);
 
-  const stop = drawn.segments.find((s) => s.stop);
+  const stops = drawn.segments.filter((s) => s.stop);
   const ramp = drawn.segments.find((s) => s.rise);
   return {
     transform: `translate(${PREVIEW_W / 2 - cx * k}, ${PREVIEW_H / 2 + cy * k}) scale(${k}, ${-k})`,
@@ -119,7 +119,7 @@ export function previewOf(part: Part): Preview {
       points: bodyCorners(b).map(([x, y]) => { const q = px(x, y); return `${q.x},${q.y}`; }).join(' '),
       roof: b.body === 'roof',
     })),
-    ...(stop ? { beam: { ...px(stop.to.x, stop.to.y), deg: deg(stop) } } : {}),
+    ...(stops.length > 0 ? { beams: stops.map((stop) => ({ ...px(stop.to.x, stop.to.y), deg: deg(stop) })) } : {}),
     ...(ramp
       ? {
           chevron: {

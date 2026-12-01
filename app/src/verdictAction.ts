@@ -91,6 +91,13 @@ export const ACTION_WHEN_BUILDING = 'Move the track or the building so the two n
 export const ACTION_WHEN_LEVEL_MISMATCH =
   'Add a ramp so the loop comes back down to the level it left, or turn one ramp round.';
 export const ACTION_WHEN_THIRD_LEVEL = 'Turn that ramp round or remove it.';
+/** The same fault when a station with raised roads is what reaches too high: it has no round to turn. */
+export const ACTION_WHEN_THIRD_LEVEL_STATION = 'Join that station by another end or remove it.';
+/** And when both a ramp and a station do. */
+export const ACTION_WHEN_THIRD_LEVEL_BOTH = 'Turn the ramp round, join the station by another end, or remove one.';
+/** Which of the three: `count` pieces reach a third level, `stations` of them stations (VerdictLine.tsx `thirdLevelWord`). */
+export const thirdLevelAction = (count: number, stations: number): string =>
+  stations === 0 ? ACTION_WHEN_THIRD_LEVEL : stations === count ? ACTION_WHEN_THIRD_LEVEL_STATION : ACTION_WHEN_THIRD_LEVEL_BOTH;
 
 /**
  * EXACT's action when any track is raised (design decision 4A). "Nothing to
@@ -209,3 +216,11 @@ export const ACTION_WHEN_EMPTY: string | null = null;
 export function isJoinAction(action: string): boolean {
   return action === ACTION_FOR_FAILURE.NO_CYCLE || action === actionWhenOpenRuns(1) || action === actionWhenOpenRuns(2);
 }
+
+/**
+ * A piece's name inside a sentence. Names are common nouns ("Suspension
+ * bridge") and go in lower case; the two stations named for a place keep
+ * theirs as written.
+ */
+const NAMED_FOR_A_PLACE: ReadonlySet<string> = new Set(['EM', 'ZH']);
+export const nameInSentence = (part: { readonly id: string; readonly name: string }): string => (NAMED_FOR_A_PLACE.has(part.id) ? part.name : part.name.toLowerCase());

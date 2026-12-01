@@ -23,6 +23,7 @@ export interface TrainCar {
 }
 
 export const TRAIN_WIDTH_MM = 22;
+/** Twice route.ts `ENGINE_HALF_MM`, which says how far the nose reaches at a buffer; a test holds the two together (importing it here would pull the route code into the first load). */
 const ENGINE_MM = 64;
 const WAGON_MM = 46;
 /** The coupling between two cars. */
