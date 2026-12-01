@@ -157,7 +157,7 @@ describe('after a press, the result is said', () => {
    * - editorReducer.ts handing back the same state object for F on a piece
    *   with no flip (`return { ...state }` as `return state`), which the
    *   app and `describeAction` both read as "nothing happened": `expected
-   *   [ null, null, null, null ] to deeply equal [ …(4) ]`.
+   *   [ null, null, null, null, null ] to deeply equal [ …(5) ]`.
    * - ghostKeys.ts saying the old sentence for a multi-road piece with no
    *   flip (`'It looks the same turned over.'`): `expected [ …(5) ] to
    *   deeply equal [ …(5) ]`, the first two of the five differing.
