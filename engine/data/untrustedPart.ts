@@ -30,9 +30,8 @@
 
 import { SYSTEM_NAME, type Brand, type Part } from '../src/parts/schema.js';
 import { equals, ZERO } from '../src/geom/cyclotomic.js';
-import { placeAll } from '../src/graph/frames.js';
 import { portsOf, roadEnd, roadsOf, type Graph, type Piece } from '../src/graph/model.js';
-import { renderGraph } from '../src/graph/render.js';
+import { renderPlaced } from '../src/graph/render.js';
 import { buildScene } from '../src/view3d/mesh.js';
 import { brandWords } from './brandWords.js';
 import type { DecoratedSpec } from './decoratedSeeds.js';
@@ -477,7 +476,7 @@ export function drawingReasons(part: Part): string[] {
   const ports = (p: Piece) => portsOf(resolve(p.partId), p.turn);
   let numbers = 0, broken = false;
   try {
-    const render = renderGraph(graph, ports, resolve, placeAll(graph, ports));
+    const render = renderPlaced(graph, ports, resolve);
     const scene = buildScene({
       segments: render.segments, bodies: render.bodies, ports: render.ports, welds: [],
       partOf: () => part, riseMm: CLEARANCE.riseMm, plankMm: CLEARANCE.plankMm, marks: [],

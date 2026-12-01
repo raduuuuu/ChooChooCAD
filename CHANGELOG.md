@@ -5,6 +5,26 @@ What changed in each version of ChooChooCAD, newest first. Every merge to
 its own version; the app shows the one it is running. Which part of the
 number goes up is in [AGENTS.md](AGENTS.md).
 
+## 1.10.0 (2026-12-01)
+
+The plain track can now be printed. [`models/track.scad`](models/track.scad)
+is one OpenSCAD file holding every plain Generic piece: straights, curves,
+switches, crossings, buffer stops and the two ramps, 38 in all, plus a custom
+straight, curve or ramp of any size and a small coupon to print first and try
+on your own track. Each piece's shape is the one the planner draws, and its
+size is the library's, so a size corrected here reaches the printed piece in
+the same change.
+
+**It is untested on real track**, and its first lines say so: no piece from
+it has yet been printed and joined to wooden track, and the peg and socket
+rest partly on sizes nobody has measured. Four ruler readings for them are
+now on the calibration sheet. A piece whose size is unmeasured says so in its
+name. A ramp prints as a wedge that stands on the floor, at the published
+rise of 64; the planner still draws the measured 61.
+
+Every piece is rendered and checked on each pull request that touches what
+the model is made from: one solid, the size the library holds, and printable
+without supports. The file rides on every release from this one.
 ## 1.9.1 (2026-12-01)
 
 Newer versions of six tools the app is built and tested with. Nothing in

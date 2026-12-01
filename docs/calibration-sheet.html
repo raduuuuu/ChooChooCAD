@@ -79,6 +79,7 @@
   <tr><td>&#9744;</td><td>F2 · the air under a bridge, and the train pushed through</td><td><b>RULER</b> and by hand</td></tr>
   <tr><td>&#9744;</td><td>F3 · the tighter loop</td><td><b>BY HAND</b> build it and run a train; photo the gap only if it won't close</td></tr>
   <tr><td>&#9744;</td><td>F4 · the gap between two supports (unlocks the raised-track check)</td><td><b>RULER</b> the 2mm dip is read with a ruler on the track</td></tr>
+  <tr><td>&#9744;</td><td>P1 · the peg and the socket: four figures (the printable model's joint is cut from them)</td><td><b>RULER</b> or a caliper, on the long straight D lying flat</td></tr>
 </table>
 <p class="do"><b>Every photo:</b> phone held flat, straight above, from 40 to 50cm, zoomed in a little rather than leaning closer; the medium straight (A, 144) flat on the paper in the same photo; the whole piece and some grid all round it in frame; even light, no hard shadows. Put them in <code>photos/</code>.</p>
 
@@ -269,6 +270,40 @@
   <tr><td>What stopped it at the next step<code class="field">not in measurements.ts yet: tell Claude</code></td><td class="pick">DIPPED / TRAIN CAUGHT / FELL</td><td class="unit"></td></tr>
   <tr><td>What the supports were<code class="field">not in measurements.ts yet: tell Claude</code></td><td class="box"></td><td class="unit"></td></tr>
 </table>
+<h2>P1 · The peg and the socket (2026-11-30)</h2>
+<p class="do">The printable model (models/track.scad) cuts a peg and a socket. The neck (5) and the socket's throat (8) are read. The published figures put the peg's tip 18.5 from the end face; the first reading of this piece says 17. These four settle it. Use the long straight (D), flat on the table, looking straight down.</p>
+<svg class="dwg" viewBox="0 0 180 80" role="img" aria-label="Plan view from above of the two ends of the long straight. On the left, the end with the peg: a narrow neck stands out of the end face and ends in a round head. P1 is the head, measured across the track. P2 is the end face to the tip of the head, along the track. On the right, the end with the socket: a narrow throat cut into the end face opens into a round hole. P3 is the round hole, measured across the track. P4 is the end face to the far side of the round hole, along the track.">
+  <path class="part" d="M 8 20 L 60 20 L 60 60 L 8 60"/>
+  <path class="peg" d="M 60 37.5 L 67 37.5 A 5.75 5.75 0 1 1 67 42.5 L 60 42.5"/>
+  <line class="ext" x1="60" y1="60" x2="60" y2="72"/>
+  <line class="ext" x1="77" y1="40" x2="77" y2="72"/>
+  <line class="dim" x1="60" y1="69" x2="77" y2="69" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text x="68.5" y="77" text-anchor="middle">P2 = ?</text>
+  <line class="ext" x1="71.25" y1="34.25" x2="90" y2="34.25"/>
+  <line class="ext" x1="71.25" y1="45.75" x2="90" y2="45.75"/>
+  <line class="dim" x1="87" y1="34.25" x2="87" y2="45.75" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text x="90" y="30" text-anchor="middle">P1 = ?</text>
+  <text x="34" y="16" text-anchor="middle" class="note">the end with the peg</text>
+  <text x="34" y="42" text-anchor="middle" class="note">end face</text>
+  <path class="part" d="M 172 20 L 112 20 L 112 36 L 122 36 A 6.25 6.25 0 1 1 122 44 L 112 44 L 112 60 L 172 60"/>
+  <line class="ext" x1="112" y1="60" x2="112" y2="72"/>
+  <line class="ext" x1="133" y1="40" x2="133" y2="72"/>
+  <line class="dim" x1="112" y1="69" x2="133" y2="69" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text x="122.5" y="77" text-anchor="middle">P4 = ?</text>
+  <line class="ext" x1="126.75" y1="33.75" x2="150" y2="33.75"/>
+  <line class="ext" x1="126.75" y1="46.25" x2="150" y2="46.25"/>
+  <line class="dim" x1="147" y1="33.75" x2="147" y2="46.25" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text x="158" y="42" text-anchor="middle">P3 = ?</text>
+  <text x="146" y="16" text-anchor="middle" class="note">the end with the socket</text>
+</svg>
+<p class="do">P1 and P3 are measured ACROSS the track, at the widest point of the round. P2 and P4 are measured ALONG the track from the flat end face: P2 out to the very tip of the peg, P4 in to the far side of the round hole. Nothing needs an angle. A caliper's jaws read P1 and P3 directly; with a steel rule, lay it across the round and read both edges.</p>
+<table>
+  <tr><td>P1 · the peg's round head, across<code class="field">connector pegHeadDiameterMm</code></td><td class="box"></td><td class="unit">mm</td></tr>
+  <tr><td>P2 · end face to the peg's tip, along<code class="field">connector pegReachMm</code></td><td class="box"></td><td class="unit">mm</td></tr>
+  <tr><td>P3 · the socket's round hole, across<code class="field">connector socketHoleDiameterMm</code></td><td class="box"></td><td class="unit">mm</td></tr>
+  <tr><td>P4 · end face to the far side of the hole, along<code class="field">connector socketDepthMm</code></td><td class="box"></td><td class="unit">mm</td></tr>
+</table>
+
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><marker id="a" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 0 L 6 3 L 0 6 Z" fill="currentColor"/></marker></defs></svg>
 </div>
 

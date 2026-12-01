@@ -153,4 +153,19 @@ describe('the workflows, read as text', () => {
     expect(pages.includes('\npermissions:\n  contents: read\n')).toBe(true);
     expect(release.includes('gh release create "v$version" --target "$GITHUB_SHA"')).toBe(true);
   });
+
+  /*
+   * THE PRINTABLE MODEL RIDES ON EVERY RELEASE (owner, 2026-11-30).
+   * MUTATION PROOFS, run:
+   * - `models/track.scad` taken off the `gh release create` line: `expected false to be true`.
+   * - the `test -s models/track.scad` line removed: `expected false to be true`
+   *   (a release made without the file would look complete).
+   */
+  it('pages.yml attaches the printable model to the release, and makes none without it', () => {
+    const create = release.split('\n').find((l) => l.includes('gh release create')) ?? '';
+    expect(create.trim().endsWith(' models/track.scad')).toBe(true);
+    const guard = release.indexOf('test -s models/track.scad || {');
+    expect(guard > 0 && guard < release.indexOf('gh release create')).toBe(true);
+    expect(release.slice(guard, release.indexOf('gh release create')).includes('exit 1')).toBe(true);
+  });
 });

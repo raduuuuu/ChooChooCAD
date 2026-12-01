@@ -1,6 +1,6 @@
 {
   "name": "choochoocad",
-  "version": "1.9.1",
+  "version": "1.10.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,6 +11,8 @@
     "build": "bun scripts/layoutPages.ts && vite build",
     "preview": "vite preview",
     "calibration": "bun engine/tools/calibration.ts",
+    "scad": "bun engine/tools/scad.ts",
+    "scad:check": "bun engine/tools/scadCheck.ts",
     "photos": "bun engine/tools/photoCheck.ts",
     "photos:score": "bun engine/tools/photoScoreboard.ts",
     "photos:measure-score": "bun engine/tools/photoMeasureScoreboard.ts",

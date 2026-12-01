@@ -73,6 +73,8 @@ const PLANK_THICKNESS_MM = 12;
 const GAUGE_WIDTH_MM = 26;
 /** Published in the same sentence as the gauge: two 6mm grooves, 3mm deep. */
 const GROOVE_WIDTH_MM = 6;
+/** The same sentence's depth. No part carries it: nothing drew a cut groove until the printable model (engine/tools/scad.ts). */
+export const GROOVE_DEPTH_MM = 3;
 
 export const GENERIC_PARTS: readonly Part[] = [
   // Straights

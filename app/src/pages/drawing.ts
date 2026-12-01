@@ -26,10 +26,9 @@
  */
 
 import { BUILT_IN, makeResolver } from '../../../engine/data/library.js';
-import { placeAll } from '../../../engine/src/graph/frames.js';
 import { portsOf, type Graph, type Piece } from '../../../engine/src/graph/model.js';
 import type { Segment } from '../../../engine/src/geom/fk.js';
-import { bodyCorners, drawnFlat, renderGraph } from '../../../engine/src/graph/render.js';
+import { bodyCorners, drawnFlat, renderPlaced } from '../../../engine/src/graph/render.js';
 import { seamLines, segmentPath } from '../trackPath.js';
 import { esc } from './shell.js';
 
@@ -88,7 +87,7 @@ export const coloursOf = (css: string): Colours => ({
 });
 
 /** The layout placed and rendered: its roads, ends and bodies. */
-export const renderOf = (graph: Graph) => renderGraph(graph, ports, resolve, placeAll(graph, ports));
+export const renderOf = (graph: Graph) => renderPlaced(graph, ports, resolve);
 
 /** A number to a tenth of a millimetre, with no trailing zero and no "-0". */
 const tenth = (n: number): string => String(Math.round(n * 10) / 10 || 0);

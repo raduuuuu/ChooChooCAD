@@ -111,8 +111,8 @@ const LOOK_ALIKE_UNVERIFIED: DimensionSource = {
  * Recorded because they resolve an open calibration question, which
  * listed "6.25 vs 6.4mm" as one of two unexplained plug/nest pairs sitting 23x
  * away from the other. These are the small-peg figures, as RADII, against Generic's
- * 11.5mm peg and 15-17mm socket as DIAMETERS. Different brand and different
- * convention, which is why they looked irreconcilable.
+ * peg and socket as DIAMETERS (the figures are in connector.ts, `GENERIC_CONNECTOR`).
+ * Different brand and different convention, which is why they looked irreconcilable.
  */
 export const SMALL_PEG_CONNECTOR = {
   plugRadiusMm: 6.25,

@@ -125,7 +125,7 @@ describe('every action is pinned to a commit (the deep checkup of 2026-11-15)', 
    *   actions/deploy-pages@368f…' ] to deeply equal []`.
    */
   it('by its full commit, with the version it is in a comment', () => {
-    const files = ['ci.yml', 'pages.yml', 'checkup.yml'];
+    const files = ['ci.yml', 'pages.yml', 'checkup.yml', 'scad.yml'];
     const uses = files.flatMap((file) =>
       readFileSync(new URL(`../../.github/workflows/${file}`, import.meta.url), 'utf8')
         .split('\n')
