@@ -57,6 +57,7 @@ export const PART_ORIGINS: Readonly<Record<string, PartOrigin>> = {
   GS: MW('3655001', 'Radu'),
   LS: MW('3652791', 'Radu'),
   ZH: MW('3718181', 'Radu'),
+  ZF: MW('3718181', 'Radu'),
   EM: MW('3718261', 'Radu'),
 };
 

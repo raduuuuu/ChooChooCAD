@@ -39,6 +39,8 @@ describe('every road lands exactly on the end it names (D9)', () => {
       'CC',
       // Stations of several tracks (2026-11-30): a terminus of dead-end roads, and one on two levels.
       'ZH', 'EM',
+      // Track that comes with a station (2026-12-02): the terminus's fan of four roads.
+      'ZF',
       'IKEA-SW', 'IKEA-SW-P', 'IKEA-X145',
       // Decorated pieces come after every plain part (decorated-pieces plan).
       'LC',
