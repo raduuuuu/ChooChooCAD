@@ -5,6 +5,23 @@ What changed in each version of ChooChooCAD, newest first. Every merge to
 its own version; the app shows the one it is running. Which part of the
 number goes up is in [AGENTS.md](AGENTS.md).
 
+## 1.11.0 (2026-12-02)
+
+A new piece, and a new first group in the piece list:
+
+- **Zürich HB track fan**, the switch that comes with the Zürich HB
+  station: one end spreads into four roads that meet the station's four
+  tracks, so a single line of track reaches every platform. Every end is a
+  socket, as on the station, so the app asks for an adapter at each joint.
+  A train run from its single end can reach any of the four buffers. Its
+  sizes are read off the design's files, not measured on a printed one, and
+  its roads are drawn as smooth S-bends between ends that are exact.
+- **Featured**, at the top of the piece list: the Gstaad, Lausanne, Zürich
+  HB and Embarcadero stations, the track fan, the Elevated station, the
+  Action Tunnel Station and the Metro station. Each is listed there once
+  and no longer under Track, Structures or Decorated. The plain pieces
+  after them now have the heading Track.
+
 ## 1.10.0 (2026-12-01)
 
 The plain track can now be printed. [`models/track.scad`](models/track.scad)

@@ -17,6 +17,7 @@
  */
 
 import { useMemo, type ReactNode } from 'react';
+import { featuredOf, isFeatured } from '../../engine/data/featured.js';
 import { isStructure } from '../../engine/data/library.js';
 import { isMeasured } from '../../engine/data/measured.js';
 import { originLabel, originOf, originUrl } from '../../engine/data/origins.js';
@@ -58,8 +59,8 @@ const worksLike = (p: Part, resolve: (id: string) => Part): string | null => {
   return `Works like ${shortCode(base)}, ${base.name}`;
 };
 const partsByBrand = (lib: readonly Part[], b: Brand) => {
-  // Structures and decorated pieces have their own headings (design 2; decorated-pieces design 1A).
-  const own = lib.filter((p) => p.brand === b && !isStructure(p) && p.decoratedFrom === undefined);
+  // Structures, decorated and featured pieces have their own headings (design 2; decorated-pieces design 1A; owner, 2026-12-02).
+  const own = lib.filter((p) => p.brand === b && !isStructure(p) && p.decoratedFrom === undefined && !isFeatured(p));
   const ramps = own.filter(isRamp);
   const flat = own.filter((p) => !isRamp(p));
   const at = flat.findIndex((p) => p.id === 'D');
@@ -118,8 +119,10 @@ export interface PieceShelvesProps {
 
 /** The Generic list, which scrolls, and under it one closed shelf for each other system. */
 export function PieceShelves({ library, resolve, inventory, counts, overLimit, pickedId, paletteDrag, onPick, onAdd }: PieceShelvesProps) {
-  const structures = useMemo(() => library.filter(isStructure), [library]);
-  const decorated = useMemo(() => library.filter((p) => p.decoratedFrom !== undefined), [library]);
+  // A featured piece is shown once, under Featured, whatever else it is.
+  const featured = useMemo(() => featuredOf(library), [library]);
+  const structures = useMemo(() => library.filter((p) => isStructure(p) && !isFeatured(p)), [library]);
+  const decorated = useMemo(() => library.filter((p) => p.decoratedFrom !== undefined && !isFeatured(p)), [library]);
   // Pieces a check on a real piece backs, for the card's tick (verified-mark plan, 9A).
   const measuredIds = useMemo(() => new Set(library.filter((p) => isMeasured(p)).map((p) => p.id)), [library]);
   // Each card's drawing, rebuilt when the library is (eng D1: a correction keeps the id).
@@ -290,6 +293,18 @@ export function PieceShelves({ library, resolve, inventory, counts, overLimit, p
             </p>
             </>
           )}
+        {/*
+          * FEATURED, first (owner, 2026-12-02): the stations added by hand
+          * and the track that comes with them. With them above it, the plain
+          * track needs a heading of its own, or it reads as more of the same.
+          */}
+        {brand === 'GENERIC' && featured.length > 0 && (
+          <>
+            <h3 className="palette-subhead">Featured</h3>
+            <div className="palette-row">{featured.map(renderCard)}</div>
+            <h3 className="palette-subhead">Track</h3>
+          </>
+        )}
         <div className="palette-row">
           {partsByBrand(library, brand).map(renderCard)}
         </div>

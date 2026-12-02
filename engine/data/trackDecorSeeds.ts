@@ -677,8 +677,52 @@ export const EMBARCADERO_STATION: MultiRoadPart = {
   slop: ESTIMATED_SLOP, ...PROFILE,
 };
 
+/*
+ * THE ZÜRICH HB TRACK FAN: the switch that comes with the terminus. One
+ * heel, and four roads that spread to the station's four tracks, so one
+ * line of track reaches every platform.
+ *
+ *   seen from over it (along in mm from the heel, across from its middle)
+ *
+ *                         ____________ road 4, at 126
+ *                   _____/ ___________ road 3, at 34
+ *    heel ========<_______ ___________ road 2, at -34
+ *                        \____________ road 1, at -126
+ *         0                          243
+ *
+ * - Every end is a socket, the station's ends too: the kit joins each road
+ *   to its track with a peg-to-peg adapter, which adds no length.
+ * - Its mirror image is itself, so it has no F.
+ *
+ * READ OFF THE MESH (2026-12-02): the heel's end face and the four ends'
+ * faces are 242.9 apart, ROUNDED to 243 for the whole-millimetre grid; the
+ * four ends are at the station's own track positions to 0.1mm. Each road is
+ * drawn as an S-bend of two equal arcs; the printed roads run straight for a
+ * stretch before each end, so the drawing and its overlap footprint between
+ * the ends are approximate, the ends exact. Not measured on a printed one.
+ */
+const ZF_LENGTH = 243;
+const ZF_ROADS = ['first road', 'second road', 'third road', 'fourth road'] as const;
+export const ZURICH_HB_TRACK_FAN: MultiRoadPart = {
+  id: 'ZF', brand: 'GENERIC', kind: 'multi-road', name: 'Zürich HB track fan',
+  ports: [
+    { at: { pos: xy(0, 0), heading: 8 }, polarity: 'socket', name: 'heel', kind: 'heel' },
+    ...ZH_TRACKS.map((y, k) => ({ at: { pos: xy(ZF_LENGTH, y), heading: 0 }, polarity: 'socket' as const, name: ZF_ROADS[k]! })),
+  ],
+  roads: ZH_TRACKS.map((y, k) => ({ from: 0, to: k + 1, shape: { kind: 's-bend' as const, lengthMm: ZF_LENGTH, offsetMm: y } })),
+  sizeLabel: '243mm',
+  dimensions: {
+    status: 'unverified',
+    source: "a printable design's own mesh, read on 2026-12-02",
+    note: 'A fan 243 long and 292 across: one heel and four roads ending 92, 68 and 92 apart, where the Zürich HB station\'s tracks are, every end a socket. The ends are exact (242.9 along, rounded to 243); each road is an S-bend, drawn as two arcs, so the drawing and its overlap footprint are approximate.',
+  },
+  slop: ESTIMATED_SLOP, ...PROFILE,
+};
+
 export const CRANE_SEEDS: readonly MultiRoadPart[] = [CARGO_CRANE];
 /** Stations of several tracks in one piece: a terminus, and one on two levels. */
 export const STATION_SEEDS: readonly MultiRoadPart[] = [ZURICH_HB_STATION, EMBARCADERO_STATION];
+/** Track that comes with a station: the terminus's fan of four roads. */
+export const STATION_TRACK_SEEDS: readonly MultiRoadPart[] = [ZURICH_HB_TRACK_FAN];
 /** Straights with their own decoration that work like no standard part. */
 export const TRACK_DECOR_SEEDS: readonly StraightPart[] = [ACTION_TUNNEL_STATION, DOUBLE_ARCH_BRIDGE, GSTAAD_STATION, LAUSANNE_STATION];

@@ -41,8 +41,8 @@ export { SIZES_PATH };
  * works it out again and fails when a row has changed, so the date a reader
  * sees is never older than the figures (design review D10). Raise both together.
  */
-export const SIZES_CHANGED = '2026-12-01';
-export const SIZES_DIGEST = '6f4aff3017448b13';
+export const SIZES_CHANGED = '2026-12-02';
+export const SIZES_DIGEST = '162fe5717543d215';
 export const SIZES_TITLE = 'Wooden train track dimensions: the length, radius and angle of every piece | ChooChooCAD';
 const DESCRIPTION =
   'The size of every wooden toy-train track piece the planner knows, in millimetres: the length of each straight, the radius and angle of each curve, the roads of each switch and crossing, each marked measured, published or unverified.';

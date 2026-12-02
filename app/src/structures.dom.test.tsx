@@ -29,11 +29,55 @@ const mount = () => {
   return { user, container };
 };
 
+/** The plain track's row: the one under the "Track" heading, after Featured. */
+const trackRow = (container: HTMLElement): HTMLElement => {
+  const heading = [...container.querySelectorAll('.palette-parts h3')].find((h) => h.textContent === 'Track')!;
+  return heading.nextElementSibling as HTMLElement;
+};
+const labelsOf = (group: HTMLElement) => within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+
+describe('the featured pieces', () => {
+  /*
+   * FEATURED (owner, 2026-12-02): the stations added by hand, and the track
+   * that comes with one, are the first group in the list and are shown once.
+   * Value: protects=the Featured group is first, holds the eight pieces in shelf order, and none is repeated in another group
+   * Value: fails_when=a featured piece stays in Track, Structures or Decorated, or the group is not shown or not first
+   * Value: why_new=the group did not exist
+   * Value: seam=none
+   * Value: no_claim=how the group looks on a narrow screen
+   * MUTATION PROOFS, run:
+   * - `partsByBrand` keeping featured pieces in the track list: `expected
+   *   [ …(6) ] to deeply equal [ Array(1) ]`.
+   * - the Featured group never shown (`featured.length > 0` as `> 99`):
+   *   `expected [ 'Structures', 'Decorated' ] to deeply equal [ 'Featured',
+   *   'Track', …(2) ]`.
+   */
+  it('come first, under their own heading, and nowhere else in the list', () => {
+    const { container } = mount();
+    const headings = [...container.querySelectorAll('.palette-parts h3')].map((h) => h.textContent);
+    expect(headings).toEqual(['Featured', 'Track', 'Structures', 'Decorated']);
+    const featured = screen.getByRole('heading', { name: 'Featured' }).nextElementSibling as HTMLElement;
+    expect(labelsOf(featured)).toEqual([
+      'Add Gstaad station. Unverified size.',
+      'Add Lausanne station. Unverified size.',
+      'Add Zürich HB station. Unverified size.',
+      'Add Zürich HB track fan. Unverified size.',
+      'Add Embarcadero station. Floor roads and raised roads. Unverified size.',
+      'Add Elevated station. Raised road. Unverified size.',
+      'Add Action Tunnel Station. Unverified size.',
+      'Add Metro station. Works like D, Long straight. Unverified size.',
+    ]);
+    // Each is in the list once: none is repeated under Track, Structures or Decorated.
+    const rest = ['Track', 'Structures', 'Decorated'].flatMap((name) => labelsOf(screen.getByRole('heading', { name }).nextElementSibling as HTMLElement));
+    expect(rest.filter((label) => /station|track fan/i.test(label ?? ''))).toEqual(['Add Station straight. Works like A, Medium straight. Unverified size.']);
+  });
+});
+
 describe('structures in the library and on the floor', () => {
   /*
    * MUTATION PROOFS, run:
    * - `partsByBrand` keeping structures in the track list: fails with
-   *   `expected 3 to be +0` (the track list's own cards).
+   *   `expected 7 to be +0` (the track list's own cards).
    * - 'Estimated size' left off the card: fails with `Unable to find an
    *   element with the text: Estimated size`.
    */
@@ -42,8 +86,8 @@ describe('structures in the library and on the floor', () => {
     const heading = screen.getByRole('heading', { name: 'Structures' });
     const group = heading.nextElementSibling as HTMLElement;
     const names = within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+    // The Elevated station and the Embarcadero station are structures too, and are under Featured.
     expect(names).toEqual([
-      'Add Elevated station. Raised road. Unverified size.',
       'Add Riser. Raised road. Unverified size.',
       'Add Track support. Holds raised track. Unverified size.',
       'Add Tunnel with overpass. Raised road. Unverified size.',
@@ -51,10 +95,9 @@ describe('structures in the library and on the floor', () => {
       'Add Suspension bridge. Road over, track passes under. Unverified size.',
       'Add Harbour arch bridge. Road over, track passes under. Unverified size.',
       'Add Bowstring bridge. Road over, track passes under. Unverified size.',
-      'Add Embarcadero station. Floor roads and raised roads. Unverified size.',
     ]);
-    expect(within(group).getAllByText('Estimated size')).toHaveLength(9);
-    const trackList = container.querySelector('.palette-parts .palette-row') as HTMLElement;
+    expect(within(group).getAllByText('Estimated size')).toHaveLength(7);
+    const trackList = trackRow(container);
     // Every structure by name (the Action Tunnel Station is track, and stays there).
     expect(within(trackList).queryAllByRole('button', { name: /^Add (Elevated station|Riser|Track support|Tunnel with overpass|Stone arch bridge|Suspension bridge|Harbour arch bridge|Bowstring bridge|Embarcadero station)\./ }).length).toBe(0);
   });
@@ -74,11 +117,10 @@ describe('structures in the library and on the floor', () => {
       'Add Station straight. Works like A, Medium straight. Unverified size.',
       'Add Tunnel straight. Works like D, Long straight. Unverified size.',
       'Add Metro tunnel. Works like D, Long straight. Unverified size.',
-      'Add Metro station. Works like D, Long straight. Unverified size.',
     ]);
     expect(within(group).getByText('Works like HP, Crossing, printed')).toBeTruthy();
     expect(within(group).getAllByRole('button')[0]!.getAttribute('title')).toContain('Works like HP, Crossing, printed.');
-    const trackList = container.querySelector('.palette-parts .palette-row') as HTMLElement;
+    const trackList = trackRow(container);
     expect(within(trackList).queryAllByRole('button', { name: /Level crossing/ }).length).toBe(0);
     expect(within(trackList).queryAllByRole('button', { name: /^Add Crossing, printed/ }).length).toBe(1);
   });

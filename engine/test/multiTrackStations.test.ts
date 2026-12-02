@@ -31,6 +31,7 @@ import { deckOpening, openings, type TrainFigures } from '../src/graph/openings.
 import { findBridges, findPlankOverlaps } from '../src/graph/overlap.js';
 import { renderGraph } from '../src/graph/render.js';
 import { BUFFER_STANDOFF_MM, journeyEnds, passesOpening, segmentLength, startJourney, walkRoute } from '../src/graph/route.js';
+import { solveGraph } from '../src/graph/solve.js';
 
 const resolve = makeResolver(BUILT_IN);
 const ports = (piece: Piece): readonly Port[] => portsOf(resolve(piece.partId), piece.turn);
@@ -488,5 +489,70 @@ describe('where the two come from', () => {
       'https://makerworld.com/en/models/3718181',
       'https://makerworld.com/en/models/3718261',
     ]);
+  });
+});
+
+/*
+ * THE ZÜRICH HB TRACK FAN (2026-12-02): the switch that comes with the
+ * terminus, one heel spreading to the station's four tracks.
+ *
+ * Value: protects=the fan's five ends are where the kit's are, it joins the
+ * station by all four roads at once with nothing forced, and a train from
+ * its heel reaches every platform's buffer
+ * Value: fails_when=an end or a road drifts off the station's track
+ * positions, or a road stops leading from the heel
+ * Value: why_new=the piece did not exist
+ * Value: seam=the real library, `placeAll`, `solveGraph`, `renderGraph`, `walkRoute`, `journeyEnds`
+ * Value: no_claim=the shape of each road between its ends, which is drawn as
+ * an S-bend and is approximate; how close the figures are to a printed one
+ */
+describe('the Zürich HB track fan, the switch that comes with the terminus', () => {
+  const zf = multi('ZF');
+  const joined = (roads: readonly number[]) => {
+    const graph: Graph = {
+      pieces: [{ pieceId: 'f', partId: 'ZF', turn: 'left' }, { pieceId: 'z', partId: 'ZH', turn: 'left' }],
+      welds: roads.map((k) => ({ a: { pieceId: 'f', port: k }, b: { pieceId: 'z', port: k - 1 } })),
+      anchors: new Map([['f', at(0, 0, 0)]]),
+    };
+    const placement = placeAll(graph, ports);
+    return { graph, placement, render: renderGraph(graph, ports, resolve, placement) };
+  };
+
+  /*
+   * MUTATION PROOF, run: the fan 240 long, not 243 (`ZF_LENGTH`):
+   * `expected [ [ 'socket', +0, +0, 8 ], …(4) ] to deeply equal [ [ 'socket', +0, +0, 8 ], …(4) ]`.
+   */
+  it('has a heel and four socket ends 243 along, where the station\'s four tracks are', () => {
+    expect(zf.ports.map((p) => [p.polarity, p.at.pos[0], p.at.pos[4], p.at.heading])).toEqual([
+      ['socket', 0, 0, 8], ['socket', 243, -126, 0], ['socket', 243, -34, 0], ['socket', 243, 34, 0], ['socket', 243, 126, 0],
+    ]);
+    expect(zf.roads.map((r) => [r.from, r.to, r.shape])).toEqual(
+      [-126, -34, 34, 126].map((offsetMm, k) => [0, k + 1, { kind: 's-bend', lengthMm: 243, offsetMm }]),
+    );
+    expect(zf.flip).toBeUndefined();
+    expect(zf.dimensions.status).toBe('unverified');
+    expect(originUrl(originOf(zf)!)).toBe(originUrl(originOf(multi('ZH'))!));
+  });
+
+  /*
+   * MUTATION PROOF, run: the fan's second road ending 30 from its middle,
+   * not 34 (`ZH_TRACKS.map((y, k)` giving `k === 1 ? -30 : y` in the fan's
+   * ports and roads): `expected false to be true`, the four joints no
+   * longer closing exactly.
+   */
+  it('joins the station by all four roads at once, exactly, and a train from its heel reaches every buffer', () => {
+    const { graph, placement, render } = joined([1, 2, 3, 4]);
+    const r = solveGraph(graph, ports, resolve, () => 0.8, placement);
+    expect(r.ok).toBe(true);
+    if (!r.ok) throw new Error('unreachable');
+    expect(r.closesExactly).toBe(true);
+    expect(r.clashes).toEqual([]);
+    expect(r.overlaps).toEqual([]);
+    // The fixed run keeps to one road and stops at that track's buffer; every way on ends at one.
+    expect(walkRoute(graph, ports, render, { pieceId: 'f', port: 0 }).end).toBe('buffer');
+    const ends = journeyEnds(graph, ports, render, { pieceId: 'f', port: 0 });
+    expect(ends.choices).toBe(true);
+    expect(ends.runsOn).toBe(false);
+    expect(ends.stops.map((st) => [st.end, st.pieceId, st.inside])).toEqual([['buffer', 'z', true]]);
   });
 });
